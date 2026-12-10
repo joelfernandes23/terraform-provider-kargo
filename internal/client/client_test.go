@@ -418,7 +418,10 @@ func TestRequestErrorCodes(t *testing.T) {
 		{http.MethodPost, http.StatusUnprocessableEntity, "invalid_argument"},
 		{http.MethodGet, http.StatusTooManyRequests, "resource_exhausted"},
 		{http.MethodGet, http.StatusInternalServerError, "internal"},
+		{http.MethodPut, http.StatusPreconditionFailed, "failed_precondition"},
+		{http.MethodGet, http.StatusNotImplemented, "unimplemented"},
 		{http.MethodGet, http.StatusServiceUnavailable, "unavailable"},
+		{http.MethodGet, http.StatusGatewayTimeout, "deadline_exceeded"},
 		{http.MethodGet, http.StatusTeapot, "unknown"},
 	}
 	for _, tc := range cases {
