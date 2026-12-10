@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.7.0](https://github.com/joelfernandes23/terraform-provider-kargo/compare/v0.6.0...v0.7.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* Kargo 1.8 and earlier are no longer supported. The provider requires Kargo 1.9 or later.
+
+### Features
+
+* support complete warehouse configuration ([#35](https://github.com/joelfernandes23/terraform-provider-kargo/issues/35)) ([2da4fe4](https://github.com/joelfernandes23/terraform-provider-kargo/commit/2da4fe46cf90f67f2e95af7d5be3349452b7287d))
+* support Kargo 1.10-1.12 and add kargo_promotion_task ([#39](https://github.com/joelfernandes23/terraform-provider-kargo/issues/39)) ([038b79d](https://github.com/joelfernandes23/terraform-provider-kargo/commit/038b79d0ba008a1cfe8951f8828fe389cbd254a6))
+
+
+### Bug Fixes
+
+* **deps:** update Go and dependencies with security fixes ([#40](https://github.com/joelfernandes23/terraform-provider-kargo/issues/40)) ([0026630](https://github.com/joelfernandes23/terraform-provider-kargo/commit/002663046a8f10c7df3b3db8ae284ed9e4881200))
+
 ## [0.6.0](https://github.com/joelfernandes23/terraform-provider-kargo/compare/v0.5.0...v0.6.0) (2026-09-05)
 
 
