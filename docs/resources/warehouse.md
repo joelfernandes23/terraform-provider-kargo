@@ -51,9 +51,7 @@ resource "kargo_warehouse" "example" {
 
 ## Subscription Types
 
-Each `subscription` block must contain exactly one of `image`, `git`, `chart`, or `generic`.
-
-Subscription order is significant.
+Each `subscription` block must contain exactly one of `image`, `git`, `chart`, or `generic`. Subscription order is significant.
 
 ## Import
 
@@ -100,7 +98,7 @@ Optional:
 Optional:
 
 - `discovery_limit` (Number) Maximum number of chart versions to discover.
-- `insecure_skip_tls_verify` (Boolean) Whether to skip TLS certificate verification.
+- `insecure_skip_tls_verify` (Boolean) Whether to skip TLS certificate verification. Requires Kargo 1.10 or later.
 - `name` (String) The chart name for classic chart repositories.
 - `repo_url` (String) The Helm chart repository URL. Required when chart is set.
 - `semver_constraint` (String) SemVer constraint for acceptable chart versions.
@@ -135,7 +133,7 @@ Optional:
 - `insecure_skip_tls_verify` (Boolean) Whether to skip TLS certificate verification.
 - `repo_url` (String) The Git repository URL. Required when git is set.
 - `semver_constraint` (String) SemVer constraint for acceptable Git tags.
-- `since` (String) RFC 3339 cutoff for commit discovery.
+- `since` (String) RFC 3339 cutoff for commit discovery. Requires Kargo 1.10 or later.
 - `strict_semvers` (Boolean) Whether SemVer selection accepts only strict versions.
 
 

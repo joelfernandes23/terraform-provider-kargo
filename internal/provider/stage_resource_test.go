@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/joelfernandes23/terraform-provider-kargo/internal/client"
+	"github.com/joelfernandes23/terraform-provider-kargo/internal/testfixture"
 )
 
 func TestStageResourceMetadata(t *testing.T) {
@@ -561,7 +562,7 @@ func testStageServer(t *testing.T) *stageTestServer {
 		stages: map[string]map[string]any{},
 	}
 
-	state.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	state.Server = testfixture.Server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 
 		switch {

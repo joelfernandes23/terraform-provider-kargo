@@ -14,7 +14,7 @@ func TestAPIError_Error(t *testing.T) {
 		Message:    "project not found",
 	}
 
-	expected := "RPC GetProject returned not_found (HTTP 404): project not found"
+	expected := "GetProject returned not_found (HTTP 404): project not found"
 	if err.Error() != expected {
 		t.Errorf("expected %q, got %q", expected, err.Error())
 	}

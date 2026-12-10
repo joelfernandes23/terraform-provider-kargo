@@ -13,9 +13,11 @@ Retrieves information about a Kargo Stage.
 
 {{ tffile "examples/data-sources/kargo_stage/data-source.tf" }}
 
+In `promotion_template`, a step that runs a PromotionTask reports the task's name and kind in `task_ref`. `vars` lists the values passed to each step.
+
 ## Status and Freight State
 
-The `freight` attribute contains the current Freight collection. Entries are sorted by origin.
+`freight` holds the Stage's current Freight collection, sorted by origin.
 
 ## Example Output
 

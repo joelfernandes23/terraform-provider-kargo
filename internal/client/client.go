@@ -5,16 +5,18 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
 )
 
 const (
-	servicePath = "/akuity.io.kargo.service.v1alpha1.KargoService"
+	servicePath = "/v1beta1"
 
 	envAPIURL                = "KARGO_API_URL"
 	envBearerToken           = "KARGO_BEARER_TOKEN" //nolint:gosec // env var name, not a credential
@@ -34,6 +36,10 @@ type Config struct {
 
 // KargoClient defines the Kargo API operations available to Terraform resources.
 type KargoClient interface {
+	GetPromotionTask(ctx context.Context, project, name string) (*PromotionTask, error)
+	CreatePromotionTask(ctx context.Context, project, name string, spec json.RawMessage) error
+	UpdatePromotionTask(ctx context.Context, project, name string, spec json.RawMessage) error
+	DeletePromotionTask(ctx context.Context, project, name string) error
 	CreateProject(ctx context.Context, name string) (*Project, error)
 	GetProject(ctx context.Context, name string) (*Project, error)
 	DeleteProject(ctx context.Context, name string) error
@@ -120,92 +126,89 @@ func NewClient(ctx context.Context, cfg Config) (*Client, error) {
 	return c, nil
 }
 
-type adminLoginRequest struct {
-	Password string `json:"password"`
-}
-
 type adminLoginResponse struct {
 	IDToken string `json:"idToken"`
 }
 
 func (c *Client) adminLogin(ctx context.Context, password string) (string, error) {
-	resp, err := c.doUnary(ctx, "AdminLogin", adminLoginRequest{Password: password}, false)
-	if err != nil {
+	var login adminLoginResponse
+	if err := c.request(ctx, http.MethodPost, "/login", nil, password, &login); err != nil {
 		return "", err
 	}
-
-	var loginResp adminLoginResponse
-	if err := json.Unmarshal(resp, &loginResp); err != nil {
-		return "", fmt.Errorf("decoding login response: %w", err)
-	}
-	if loginResp.IDToken == "" {
+	if login.IDToken == "" {
 		return "", fmt.Errorf("login response contained no token")
 	}
-	return loginResp.IDToken, nil
+	return login.IDToken, nil
 }
 
-// doUnary makes a Connect-protocol unary RPC call (JSON over HTTP POST).
-func (c *Client) doUnary(ctx context.Context, method string, reqBody any, auth bool) ([]byte, error) {
-	body, err := json.Marshal(reqBody)
+func projectPath(project string) string { return "/projects/" + url.PathEscape(project) }
+
+func (c *Client) request(ctx context.Context, method, path string, body []byte, token string, dest any) error {
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+servicePath+path, bytes.NewReader(body))
 	if err != nil {
-		return nil, fmt.Errorf("marshaling request: %w", err)
+		return fmt.Errorf("creating request: %w", err)
 	}
-
-	url := c.baseURL + servicePath + "/" + method
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
-	if err != nil {
-		return nil, fmt.Errorf("creating request: %w", err)
+	if body != nil {
+		req.Header.Set("Content-Type", "text/plain")
 	}
-
-	req.Header.Set("Content-Type", "application/json")
-	if auth && c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
-	}
-
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("executing request: %w", err)
+		return fmt.Errorf("executing request: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-
-	respBody, err := io.ReadAll(resp.Body)
+	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("reading response body: %w", err)
+		return fmt.Errorf("reading response body: %w", err)
 	}
-
-	if resp.StatusCode != http.StatusOK {
-		apiErr := &APIError{
-			HTTPStatus: resp.StatusCode,
-			Method:     method,
-		}
-		var connectErr struct {
-			Code    string `json:"code"`
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		var detail struct {
 			Message string `json:"message"`
+			Error   string `json:"error"`
 		}
-		if json.Unmarshal(respBody, &connectErr) == nil && connectErr.Code != "" {
-			apiErr.Code = connectErr.Code
-			apiErr.Message = connectErr.Message
-		} else {
-			apiErr.Code = "unknown"
-			apiErr.Message = string(respBody)
+		_ = json.Unmarshal(raw, &detail)
+		message := detail.Message
+		if message == "" {
+			message = detail.Error
 		}
-		return nil, apiErr
+		if message == "" {
+			message = strings.TrimSpace(string(raw))
+		}
+		return &APIError{HTTPStatus: resp.StatusCode, Method: method + " " + path, Code: errorCode(method, resp.StatusCode), Message: message}
 	}
-
-	return respBody, nil
+	if dest != nil {
+		if err := json.Unmarshal(raw, dest); err != nil {
+			return fmt.Errorf("decoding response for %s %s: %w", method, path, err)
+		}
+	}
+	return nil
 }
 
-// Do makes an authenticated Connect RPC call and unmarshals the response into dest.
-func (c *Client) Do(ctx context.Context, method string, reqBody, dest any) error {
-	respBody, err := c.doUnary(ctx, method, reqBody, true)
-	if err != nil {
+// writeManifest decodes the object Kargo stored into out when out is not nil.
+// Kargo answers GET requests from a cache, so a GET sent right after a write
+// can return 404 or the previous object.
+func (c *Client) writeManifest(ctx context.Context, method string, manifest []byte, out any) error {
+	var result resourceResultResponse
+	if err := c.request(ctx, method, "/resources", manifest, c.token, &result); err != nil {
 		return err
 	}
-
-	if dest != nil {
-		if err := json.Unmarshal(respBody, dest); err != nil {
-			return fmt.Errorf("decoding response for %s: %w", method, err)
-		}
+	if err := checkResourceResult(result); err != nil {
+		return err
+	}
+	if out == nil {
+		return nil
+	}
+	// A PUT creates the object when it does not exist.
+	stored := result.Results[0].UpdatedResourceManifest
+	if len(stored) == 0 || string(stored) == "null" {
+		stored = result.Results[0].CreatedResourceManifest
+	}
+	if len(stored) == 0 || string(stored) == "null" {
+		return errors.New("no resource manifest returned")
+	}
+	if err := json.Unmarshal(stored, out); err != nil {
+		return fmt.Errorf("decoding resource manifest: %w", err)
 	}
 	return nil
 }

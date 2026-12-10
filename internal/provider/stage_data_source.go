@@ -197,8 +197,16 @@ func stageDataSourcePromotionTemplateAttribute() schema.Attribute {
 				Description: "Ordered promotion steps executed during a promotion.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
+						"task_ref": schema.SingleNestedAttribute{Computed: true, Description: "Reusable task referenced by this step.", Attributes: map[string]schema.Attribute{
+							"name": schema.StringAttribute{Computed: true, Description: "Name of the task."},
+							"kind": schema.StringAttribute{Computed: true, Description: "Kind of the task."},
+						}},
 						"uses": schema.StringAttribute{Computed: true, Description: "Name of the promotion step runner (for example git-clone)."},
 						"as":   schema.StringAttribute{Computed: true, Description: "Alias for referencing this step's output."},
+						"vars": schema.ListNestedAttribute{Computed: true, Description: "Variables passed to the step, in order.", NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
+							"name":  schema.StringAttribute{Computed: true, Description: "Name of the variable."},
+							"value": schema.StringAttribute{Computed: true, Description: "Value of the variable."},
+						}}},
 						"config": schema.StringAttribute{
 							Computed:    true,
 							CustomType:  jsontypes.NormalizedType{},
@@ -330,9 +338,11 @@ func flattenStageDataSource(ctx context.Context, project string, stage *client.S
 		steps := make([]StageStepModel, 0, len(serverSteps))
 		for _, step := range serverSteps {
 			steps = append(steps, StageStepModel{
-				Uses:   types.StringValue(step.Uses),
-				As:     computedStringValue(step.As),
-				Config: flattenStepConfig(step.Config),
+				TaskRef: flattenTaskReference(step.Task),
+				Uses:    computedStringValue(step.Uses),
+				As:      computedStringValue(step.As),
+				Vars:    flattenStepVars(step.Vars),
+				Config:  flattenStepConfig(step.Config),
 			})
 		}
 		data.PromotionTemplate = &StagePromotionTemplateModel{Step: steps}

@@ -12,6 +12,7 @@ import (
 	fwdatasource "github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/joelfernandes23/terraform-provider-kargo/internal/client"
+	"github.com/joelfernandes23/terraform-provider-kargo/internal/testfixture"
 )
 
 func TestWarehouseDataSourceMetadata(t *testing.T) {
@@ -114,7 +115,7 @@ type warehouseDataSourceServerOptions struct {
 func testWarehouseDataSourceServer(t *testing.T, opts warehouseDataSourceServerOptions) *httptest.Server {
 	t.Helper()
 
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return testfixture.Server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 
 		switch {
@@ -128,9 +129,7 @@ func testWarehouseDataSourceServer(t *testing.T, opts warehouseDataSourceServerO
 				_, _ = fmt.Fprintf(w, `{"code":"not_found","message":"warehouse %q not found"}`, body["name"])
 				return
 			}
-			raw, err := json.Marshal(testWarehouseDataSourceWarehouse(body["project"], body["name"])["warehouse"])
-			assertNoError(t, err)
-			assertNoError(t, json.NewEncoder(w).Encode(map[string]any{"raw": raw}))
+			assertNoError(t, json.NewEncoder(w).Encode(testWarehouseDataSourceWarehouse(body["project"], body["name"])))
 		case endsWith(r.URL.Path, "/QueryFreight"):
 			var body struct {
 				Project string   `json:"project"`

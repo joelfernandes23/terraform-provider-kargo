@@ -15,20 +15,15 @@ Retrieves information about a Kargo Project.
 
 ## Project-Scoped Resources
 
-ProjectConfigs, Warehouses, and Stages accept the Project name through the `project` argument:
+Pass the Project name to ProjectConfigs, PromotionTasks, Warehouses, and Stages through their `project` argument:
 
 ```terraform
 project = data.kargo_project.example.name
 ```
 
-## Status Attributes
+## Status
 
-The `status` block contains Project readiness information:
-
-- `phase` is Kargo's current high-level project phase.
-- `conditions` is the list of Kargo status conditions.
-
-## Example Output
+`status` reports Project readiness. `phase` is the Project's current high-level phase, and `conditions` lists Kargo's status conditions.
 
 ```terraform
 output "project_phase" {

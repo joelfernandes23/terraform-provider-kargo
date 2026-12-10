@@ -6,11 +6,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/joelfernandes23/terraform-provider-kargo/internal/testfixture"
 )
 
 func testClientWithServer(t *testing.T, handler http.HandlerFunc) (*Client, *httptest.Server) {
 	t.Helper()
-	srv := httptest.NewServer(handler)
+	srv := testfixture.Server(handler)
 	c := &Client{baseURL: srv.URL, token: "test-token", httpClient: srv.Client()}
 	return c, srv
 }
@@ -136,4 +138,26 @@ func TestDeleteProject(t *testing.T) {
 		err := c.DeleteProject(context.Background(), "fail")
 		assertErrorContains(t, err, "deleting project")
 	})
+}
+
+type fixtureResultResponse struct {
+	Results []struct {
+		CreatedResourceManifest string `json:"createdResourceManifest,omitempty"`
+		UpdatedResourceManifest string `json:"updatedResourceManifest,omitempty"`
+		Error                   string `json:"error,omitempty"`
+	} `json:"results"`
+}
+
+type getWarehouseResponse struct {
+	Warehouse Warehouse `json:"warehouse"`
+}
+
+type getProjectResponse struct {
+	Project Project `json:"project"`
+}
+
+type createResourceResponse struct {
+	Results []struct {
+		CreatedResourceManifest string `json:"createdResourceManifest"`
+	} `json:"results"`
 }

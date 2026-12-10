@@ -9,18 +9,6 @@ import (
 	"testing"
 )
 
-type testRawWarehouseResponse struct {
-	Warehouse Warehouse
-}
-
-func (r testRawWarehouseResponse) MarshalJSON() ([]byte, error) {
-	raw, err := json.Marshal(r.Warehouse)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(getWarehouseResponse{Raw: raw})
-}
-
 func TestCreateWarehouse(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		callCount := 0
@@ -51,7 +39,7 @@ func TestCreateWarehouse(t *testing.T) {
 				assertEqual(t, "SemVer", image["imageSelectionStrategy"].(string))
 				assertEqual(t, "linux/amd64", image["platform"].(string))
 
-				assertNoError(t, json.NewEncoder(w).Encode(resourceResultResponse{
+				assertNoError(t, json.NewEncoder(w).Encode(fixtureResultResponse{
 					Results: []struct {
 						CreatedResourceManifest string `json:"createdResourceManifest,omitempty"`
 						UpdatedResourceManifest string `json:"updatedResourceManifest,omitempty"`
@@ -62,7 +50,7 @@ func TestCreateWarehouse(t *testing.T) {
 			}
 
 			assertSuffix(t, r.URL.Path, "/GetWarehouse")
-			assertNoError(t, json.NewEncoder(w).Encode(testRawWarehouseResponse{
+			assertNoError(t, json.NewEncoder(w).Encode(getWarehouseResponse{
 				Warehouse: Warehouse{
 					Metadata: WarehouseMetadata{Name: "app", Namespace: "demo", UID: "uid-123"},
 				},
@@ -178,7 +166,7 @@ func TestGetWarehouse(t *testing.T) {
 	t.Run("exists", func(t *testing.T) {
 		c, srv := testClientWithServer(t, func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			assertNoError(t, json.NewEncoder(w).Encode(testRawWarehouseResponse{
+			assertNoError(t, json.NewEncoder(w).Encode(getWarehouseResponse{
 				Warehouse: Warehouse{
 					Metadata: WarehouseMetadata{Name: "app", Namespace: "demo", UID: "uid-456"},
 					Status: WarehouseStatus{
@@ -199,7 +187,7 @@ func TestGetWarehouse(t *testing.T) {
 	t.Run("being deleted returns nil", func(t *testing.T) {
 		c, srv := testClientWithServer(t, func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			assertNoError(t, json.NewEncoder(w).Encode(getWarehouseResponse{Raw: []byte(`{"metadata":{"name":"dying","deletionTimestamp":"2026-04-28T00:00:00Z"}}`)}))
+			_, _ = w.Write([]byte(`{"warehouse":{"metadata":{"name":"dying","deletionTimestamp":"2026-04-28T00:00:00Z"}}}`))
 		})
 		defer srv.Close()
 
@@ -228,12 +216,10 @@ func TestGetWarehouse(t *testing.T) {
 func TestGetWarehouseDecodesExtendedStatusFixture(t *testing.T) {
 	fixture, err := os.ReadFile("testdata/warehouse_response.json")
 	assertNoError(t, err)
-	var response map[string]json.RawMessage
-	assertNoError(t, json.Unmarshal(fixture, &response))
 
 	c, srv := testClientWithServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		assertNoError(t, json.NewEncoder(w).Encode(getWarehouseResponse{Raw: response["warehouse"]}))
+		_, _ = w.Write(fixture)
 	})
 	defer srv.Close()
 
@@ -468,7 +454,7 @@ func TestUpdateWarehouse(t *testing.T) {
 				image := subscriptions[0].(map[string]any)["image"].(map[string]any)
 				assertEqual(t, "^2.0.0", image["constraint"].(string))
 
-				assertNoError(t, json.NewEncoder(w).Encode(resourceResultResponse{
+				assertNoError(t, json.NewEncoder(w).Encode(fixtureResultResponse{
 					Results: []struct {
 						CreatedResourceManifest string `json:"createdResourceManifest,omitempty"`
 						UpdatedResourceManifest string `json:"updatedResourceManifest,omitempty"`
@@ -479,7 +465,7 @@ func TestUpdateWarehouse(t *testing.T) {
 			}
 
 			assertSuffix(t, r.URL.Path, "/GetWarehouse")
-			assertNoError(t, json.NewEncoder(w).Encode(testRawWarehouseResponse{
+			assertNoError(t, json.NewEncoder(w).Encode(getWarehouseResponse{
 				Warehouse: Warehouse{
 					Metadata: WarehouseMetadata{Name: "app", Namespace: "demo"},
 				},
@@ -501,7 +487,7 @@ func TestUpdateWarehouse(t *testing.T) {
 	t.Run("zero results", func(t *testing.T) {
 		c, srv := testClientWithServer(t, func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			assertNoError(t, json.NewEncoder(w).Encode(resourceResultResponse{}))
+			assertNoError(t, json.NewEncoder(w).Encode(fixtureResultResponse{}))
 		})
 		defer srv.Close()
 

@@ -50,6 +50,12 @@ jobs:
         include:
           - kargo_version: "1.9.5"
             kargo_version_label: "1.9.5"
+          - kargo_version: "1.10.19"
+            kargo_version_label: "1.10.19"
+          - kargo_version: "1.11.13"
+            kargo_version_label: "1.11.13"
+          - kargo_version: "1.12.8"
+            kargo_version_label: "1.12.8"
           - kargo_version: ""
             kargo_version_label: "latest"
     steps:
@@ -107,6 +113,8 @@ jobs:
       - name: Run acceptance tests
         env:
           TF_ACC: "1"
+          KARGO_LIVE_TEST: "1"
+          KARGO_VERSION: ${{ matrix.kargo_version }}
           KARGO_API_URL: "https://localhost:31443"
           KARGO_ADMIN_PASSWORD: "admin"
           KARGO_INSECURE_SKIP_TLS_VERIFY: "true"

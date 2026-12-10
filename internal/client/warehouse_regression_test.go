@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -55,14 +56,13 @@ func TestWarehouseUpdateConflictRetries(t *testing.T) {
 				calls++
 				if calls <= tc.failures {
 					w.WriteHeader(http.StatusConflict)
-					assertNoError(t, json.NewEncoder(w).Encode(map[string]string{"code": "already_exists", "message": tc.message}))
+					assertNoError(t, json.NewEncoder(w).Encode(map[string]string{"error": tc.message}))
 					return
 				}
-				_, _ = w.Write([]byte(`{"results":[{}]}`))
+				_, _ = w.Write([]byte(`{"results":[{"updatedResourceManifest":{"metadata":{"name":"name"}}}]}`))
 			})
 			defer srv.Close()
-			var response resourceResultResponse
-			err := c.updateWarehouseManifest(context.Background(), "manifest", &response)
+			err := c.updateWarehouseManifest(context.Background(), []byte("manifest"), &Warehouse{})
 			if (err != nil) != tc.wantError || calls != tc.wantCalls {
 				t.Fatalf("calls=%d error=%v, want calls=%d error=%t", calls, err, tc.wantCalls, tc.wantError)
 			}
@@ -70,16 +70,16 @@ func TestWarehouseUpdateConflictRetries(t *testing.T) {
 	}
 }
 
-func TestGetWarehouseRejectsMalformedRawResponse(t *testing.T) {
-	c, srv := testClientWithServer(t, func(w http.ResponseWriter, r *http.Request) {
-		var request map[string]string
-		assertNoError(t, json.NewDecoder(r.Body).Decode(&request))
-		assertEqual(t, "RAW_FORMAT_JSON", request["format"])
-		assertNoError(t, json.NewEncoder(w).Encode(getWarehouseResponse{Raw: []byte("{")}))
-	})
+func TestGetWarehouseRejectsMalformedResponse(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assertEqual(t, "/v1beta1/projects/project/warehouses/name", r.URL.Path)
+		_, _ = w.Write([]byte("{"))
+	}))
 	defer srv.Close()
+	c := &Client{baseURL: srv.URL, token: "test-token", httpClient: srv.Client()}
 	_, err := c.GetWarehouse(context.Background(), "project", "name")
-	assertErrorContains(t, err, "decoding warehouse")
+	assertErrorContains(t, err, "getting warehouse")
+	assertErrorContains(t, err, "decoding response")
 }
 
 func TestWarehouseSubscriptionRejectsInvalidShapes(t *testing.T) {
@@ -98,14 +98,13 @@ func TestWarehouseUpdateConflictCancellation(t *testing.T) {
 	defer cancel()
 	c, srv := testClientWithServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusConflict)
-		_, _ = w.Write([]byte(`{"code":"already_exists","message":"the object has been modified"}`))
+		_, _ = w.Write([]byte(`{"error":"the object has been modified"}`))
 	})
 	defer srv.Close()
-	// Cancel during the backoff, after the first RPC has returned its conflict.
+	// Cancel during the backoff, after the first request has returned its conflict.
 	timer := time.AfterFunc(50*time.Millisecond, cancel)
 	defer timer.Stop()
-	var response resourceResultResponse
-	if err := c.updateWarehouseManifest(ctx, "manifest", &response); !errors.Is(err, context.Canceled) {
+	if err := c.updateWarehouseManifest(ctx, []byte("manifest"), &Warehouse{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected cancellation, got %v", err)
 	}
 }

@@ -2,10 +2,11 @@ package client
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -336,23 +337,19 @@ type ApprovedStage struct {
 	ApprovedAt KargoTime `json:"approvedAt,omitempty"`
 }
 
-type getWarehouseResponse struct {
-	Raw []byte `json:"raw"`
-}
-
 type queryFreightResponse struct {
 	Groups map[string]freightList `json:"groups"`
 }
 
 type freightList struct {
-	Freight []Freight `json:"freight"`
+	Freight []Freight `json:"items"`
 }
 
 type resourceResultResponse struct {
 	Results []struct {
-		CreatedResourceManifest string `json:"createdResourceManifest,omitempty"`
-		UpdatedResourceManifest string `json:"updatedResourceManifest,omitempty"`
-		Error                   string `json:"error,omitempty"`
+		CreatedResourceManifest json.RawMessage `json:"createdResourceManifest,omitempty"`
+		UpdatedResourceManifest json.RawMessage `json:"updatedResourceManifest,omitempty"`
+		Error                   string          `json:"error,omitempty"`
 	} `json:"results"`
 }
 
@@ -390,43 +387,29 @@ func (c *Client) CreateWarehouse(ctx context.Context, project, name string, spec
 	if err != nil {
 		return nil, fmt.Errorf("encoding warehouse %q/%q: %w", project, name, err)
 	}
-	encoded := base64.StdEncoding.EncodeToString(manifest)
-
-	var resp resourceResultResponse
-	if err := c.Do(ctx, "CreateResource", map[string]string{"manifest": encoded}, &resp); err != nil {
+	var warehouse Warehouse
+	if err := c.writeManifest(ctx, http.MethodPost, manifest, &warehouse); err != nil {
 		return nil, fmt.Errorf("creating warehouse %q/%q: %w", project, name, err)
 	}
-	if err := checkResourceResult(resp); err != nil {
-		return nil, fmt.Errorf("creating warehouse %q/%q: %w", project, name, err)
-	}
-
-	return c.GetWarehouse(ctx, project, name)
+	return &warehouse, nil
 }
 
 // GetWarehouse returns (nil, nil) when the Warehouse exists but is being deleted.
 func (c *Client) GetWarehouse(ctx context.Context, project, name string) (*Warehouse, error) {
-	var resp getWarehouseResponse
-	if err := c.Do(ctx, "GetWarehouse", map[string]string{"project": project, "name": name, "format": "RAW_FORMAT_JSON"}, &resp); err != nil {
+	var obj Warehouse
+	if err := c.request(ctx, http.MethodGet, projectPath(project)+"/warehouses/"+url.PathEscape(name), nil, c.token, &obj); err != nil {
 		return nil, fmt.Errorf("getting warehouse %q/%q: %w", project, name, err)
 	}
-	var warehouse Warehouse
-	if err := json.Unmarshal(resp.Raw, &warehouse); err != nil {
-		return nil, fmt.Errorf("decoding warehouse %q/%q: %w", project, name, err)
-	}
-	if warehouse.Metadata.DeletionTimestamp != nil {
+	if obj.Metadata.DeletionTimestamp != nil {
 		return nil, nil
 	}
-
-	return &warehouse, nil
+	return &obj, nil
 }
 
 func (c *Client) ListWarehouseFreight(ctx context.Context, project, warehouse string) ([]Freight, error) {
 	var resp queryFreightResponse
-	req := map[string]any{
-		"project": project,
-		"origins": []string{warehouse},
-	}
-	if err := c.Do(ctx, "QueryFreight", req, &resp); err != nil {
+	path := projectPath(project) + "/freight?origins=" + url.QueryEscape(warehouse)
+	if err := c.request(ctx, http.MethodGet, path, nil, c.token, &resp); err != nil {
 		return nil, fmt.Errorf("listing freight for warehouse %q/%q: %w", project, warehouse, err)
 	}
 
@@ -442,24 +425,18 @@ func (c *Client) UpdateWarehouse(ctx context.Context, project, name string, spec
 	if err != nil {
 		return nil, fmt.Errorf("encoding warehouse %q/%q: %w", project, name, err)
 	}
-	encoded := base64.StdEncoding.EncodeToString(manifest)
-
-	var resp resourceResultResponse
-	if err := c.updateWarehouseManifest(ctx, encoded, &resp); err != nil {
+	var warehouse Warehouse
+	if err := c.updateWarehouseManifest(ctx, manifest, &warehouse); err != nil {
 		return nil, fmt.Errorf("updating warehouse %q/%q: %w", project, name, err)
 	}
-	if err := checkResourceResult(resp); err != nil {
-		return nil, fmt.Errorf("updating warehouse %q/%q: %w", project, name, err)
-	}
-
-	return c.GetWarehouse(ctx, project, name)
+	return &warehouse, nil
 }
 
 // Kargo reads the current resourceVersion before updating a manifest. Its
-// controller can update status between those operations, requiring a fresh RPC.
-func (c *Client) updateWarehouseManifest(ctx context.Context, manifest string, resp *resourceResultResponse) error {
+// controller can update status between those operations, requiring a new request.
+func (c *Client) updateWarehouseManifest(ctx context.Context, manifest []byte, out *Warehouse) error {
 	for attempt := 0; ; attempt++ {
-		err := c.Do(ctx, "UpdateResource", map[string]string{"manifest": manifest}, resp)
+		err := c.writeManifest(ctx, http.MethodPut, manifest, out)
 		var apiErr *APIError
 		if err == nil || attempt == 2 || !errors.As(err, &apiErr) || apiErr.HTTPStatus != 409 || !strings.Contains(apiErr.Message, "the object has been modified") {
 			return err
@@ -475,7 +452,7 @@ func (c *Client) updateWarehouseManifest(ctx context.Context, manifest string, r
 }
 
 func (c *Client) DeleteWarehouse(ctx context.Context, project, name string) error {
-	if err := c.Do(ctx, "DeleteWarehouse", map[string]string{"project": project, "name": name}, nil); err != nil {
+	if err := c.request(ctx, http.MethodDelete, projectPath(project)+"/warehouses/"+url.PathEscape(name), nil, c.token, nil); err != nil {
 		return fmt.Errorf("deleting warehouse %q/%q: %w", project, name, err)
 	}
 	return nil

@@ -20,7 +20,7 @@ data "kargo_warehouse" "example" {
 
 ## Freight State
 
-The `freight` attribute contains the Freight identified by `status.last_freight_id`.
+`freight` holds the Freight identified by `status.last_freight_id`.
 
 ## Example Output
 

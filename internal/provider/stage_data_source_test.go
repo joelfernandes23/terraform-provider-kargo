@@ -13,6 +13,7 @@ import (
 	fwdatasource "github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/joelfernandes23/terraform-provider-kargo/internal/client"
+	"github.com/joelfernandes23/terraform-provider-kargo/internal/testfixture"
 )
 
 func TestStageDataSourceMetadata(t *testing.T) {
@@ -337,7 +338,7 @@ type stageDataSourceServerOptions struct {
 func testStageDataSourceServer(t *testing.T, opts stageDataSourceServerOptions) *httptest.Server {
 	t.Helper()
 
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return testfixture.Server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 
 		switch {

@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/joelfernandes23/terraform-provider-kargo/internal/client"
+	"github.com/joelfernandes23/terraform-provider-kargo/internal/testfixture"
 )
 
 func TestProjectConfigResourceSchema(t *testing.T) {
@@ -294,7 +295,7 @@ func TestFlattenProjectConfigUsesRequestedProjectWithoutNamespace(t *testing.T) 
 func testProjectConfigServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	var stored map[string]any
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return testfixture.Server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case endsWith(r.URL.Path, "/test/delete"):
@@ -401,7 +402,7 @@ func TestAccProjectConfigResource_outOfBandDeletion(t *testing.T) {
 }
 
 func TestAccProjectConfigResource_createError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := testfixture.Server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if endsWith(r.URL.Path, "/AdminLogin") {
 			assertNoError(t, json.NewEncoder(w).Encode(map[string]string{"idToken": "test-jwt"}))

@@ -2,9 +2,10 @@ package client
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/url"
 )
 
 type StageMetadata struct {
@@ -46,10 +47,23 @@ type PromotionTemplateSpec struct {
 	Steps []PromotionStep `json:"steps"`
 }
 
+type TaskReference struct {
+	Name string `json:"name"`
+	Kind string `json:"kind,omitempty"`
+}
+
+// ExpressionVariable is a named value passed to a promotion step.
+type ExpressionVariable struct {
+	Name  string `json:"name"`
+	Value string `json:"value,omitempty"`
+}
+
 type PromotionStep struct {
-	Uses   string          `json:"uses,omitempty"`
-	As     string          `json:"as,omitempty"`
-	Config json.RawMessage `json:"config,omitempty"`
+	Task   *TaskReference       `json:"task,omitempty"`
+	Uses   string               `json:"uses,omitempty"`
+	As     string               `json:"as,omitempty"`
+	Vars   []ExpressionVariable `json:"vars,omitempty"`
+	Config json.RawMessage      `json:"config,omitempty"`
 }
 
 // StageStatus models the raw-manifest status block, which is standard k8s JSON
@@ -106,29 +120,15 @@ type StagePromotionStatus struct {
 }
 
 // GetStage returns (nil, nil) when the Stage exists but is being deleted.
-//
-// It reads with format RAW_FORMAT_JSON (base64 of the full k8s JSON manifest) because
-// the structured response protojson-encodes promotionTemplate step config as
-// {"raw": "<base64>"} instead of inline JSON.
 func (c *Client) GetStage(ctx context.Context, project, name string) (*Stage, error) {
-	var resp struct {
-		Raw []byte `json:"raw"` // encoding/json base64-decodes into []byte automatically
+	var obj Stage
+	if err := c.request(ctx, http.MethodGet, projectPath(project)+"/stages/"+url.PathEscape(name), nil, c.token, &obj); err != nil {
+		return nil, fmt.Errorf("getting stage: %w", err)
 	}
-	req := map[string]string{"project": project, "name": name, "format": "RAW_FORMAT_JSON"}
-	if err := c.Do(ctx, "GetStage", req, &resp); err != nil {
-		return nil, fmt.Errorf("getting stage %q/%q: %w", project, name, err)
-	}
-
-	var stage Stage
-	if err := json.Unmarshal(resp.Raw, &stage); err != nil {
-		return nil, fmt.Errorf("decoding stage %q/%q manifest: %w", project, name, err)
-	}
-
-	if stage.Metadata.DeletionTimestamp != nil {
+	if obj.Metadata.DeletionTimestamp != nil {
 		return nil, nil
 	}
-
-	return &stage, nil
+	return &obj, nil
 }
 
 type stageManifest struct {
@@ -156,17 +156,11 @@ func (c *Client) CreateStage(ctx context.Context, project, name string, spec Sta
 		return nil, fmt.Errorf("creating stage %q/%q manifest: %w", project, name, err)
 	}
 
-	encoded := base64.StdEncoding.EncodeToString(manifest)
-
-	var resp resourceResultResponse
-	if err := c.Do(ctx, "CreateResource", map[string]string{"manifest": encoded}, &resp); err != nil {
+	var stage Stage
+	if err := c.writeManifest(ctx, http.MethodPost, manifest, &stage); err != nil {
 		return nil, fmt.Errorf("creating stage %q/%q: %w", project, name, err)
 	}
-	if err := checkResourceResult(resp); err != nil {
-		return nil, fmt.Errorf("creating stage %q/%q: %w", project, name, err)
-	}
-
-	return c.GetStage(ctx, project, name)
+	return &stage, nil
 }
 
 func (c *Client) UpdateStage(ctx context.Context, project, name string, spec StageSpec) (*Stage, error) {
@@ -175,23 +169,16 @@ func (c *Client) UpdateStage(ctx context.Context, project, name string, spec Sta
 		return nil, fmt.Errorf("updating stage %q/%q manifest: %w", project, name, err)
 	}
 
-	encoded := base64.StdEncoding.EncodeToString(manifest)
-
-	var resp resourceResultResponse
-	if err := c.Do(ctx, "UpdateResource", map[string]string{"manifest": encoded}, &resp); err != nil {
+	var stage Stage
+	if err := c.writeManifest(ctx, http.MethodPut, manifest, &stage); err != nil {
 		return nil, fmt.Errorf("updating stage %q/%q: %w", project, name, err)
 	}
-	if err := checkResourceResult(resp); err != nil {
-		return nil, fmt.Errorf("updating stage %q/%q: %w", project, name, err)
-	}
-
-	return c.GetStage(ctx, project, name)
+	return &stage, nil
 }
 
-// DeleteStage does not swallow not-found: Kargo propagates the k8s 404 as a
-// connect not_found error, which callers detect via IsNotFound.
+// DeleteStage preserves HTTP 404 for callers that handle an absent Stage.
 func (c *Client) DeleteStage(ctx context.Context, project, name string) error {
-	if err := c.Do(ctx, "DeleteStage", map[string]string{"project": project, "name": name}, nil); err != nil {
+	if err := c.request(ctx, http.MethodDelete, projectPath(project)+"/stages/"+url.PathEscape(name), nil, c.token, nil); err != nil {
 		return fmt.Errorf("deleting stage %q/%q: %w", project, name, err)
 	}
 	return nil

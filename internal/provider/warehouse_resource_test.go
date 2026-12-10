@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/joelfernandes23/terraform-provider-kargo/internal/client"
+	"github.com/joelfernandes23/terraform-provider-kargo/internal/testfixture"
 )
 
 func TestWarehouseResourceMetadata(t *testing.T) {
@@ -337,7 +338,7 @@ func testWarehouseServer(t *testing.T) *warehouseTestServer {
 		warehouses: map[string]map[string]any{},
 	}
 
-	state.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	state.Server = testfixture.Server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 
 		switch {
@@ -385,12 +386,7 @@ func testWarehouseServer(t *testing.T) *warehouseTestServer {
 				_, _ = fmt.Fprint(w, `{"code":"not_found","message":"warehouse not found"}`)
 				return
 			}
-			if body["format"] != "RAW_FORMAT_JSON" {
-				t.Errorf("expected raw JSON request, got %q", body["format"])
-			}
-			raw, err := json.Marshal(warehouse)
-			assertNoError(t, err)
-			assertNoError(t, json.NewEncoder(w).Encode(map[string]any{"raw": raw}))
+			assertNoError(t, json.NewEncoder(w).Encode(map[string]any{"warehouse": warehouse}))
 		case endsWith(r.URL.Path, "/DeleteWarehouse"):
 			var body map[string]string
 			assertNoError(t, json.NewDecoder(r.Body).Decode(&body))

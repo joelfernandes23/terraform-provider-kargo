@@ -175,7 +175,7 @@ func TestGetStage(t *testing.T) {
 		defer srv.Close()
 
 		_, err := c.GetStage(context.Background(), "demo", "corrupt")
-		assertErrorContains(t, err, "decoding stage")
+		assertErrorContains(t, err, "decoding response")
 	})
 
 	t.Run("do_error", func(t *testing.T) {
@@ -323,7 +323,7 @@ func TestCreateStage(t *testing.T) {
 			if callCount == 1 {
 				assertSuffix(t, r.URL.Path, "/CreateResource")
 				assertStageManifest(t, r, spec.PromotionTemplate.Spec.Steps[0].Config)
-				assertNoError(t, json.NewEncoder(w).Encode(resourceResultResponse{
+				assertNoError(t, json.NewEncoder(w).Encode(fixtureResultResponse{
 					Results: []struct {
 						CreatedResourceManifest string `json:"createdResourceManifest,omitempty"`
 						UpdatedResourceManifest string `json:"updatedResourceManifest,omitempty"`
@@ -341,7 +341,8 @@ func TestCreateStage(t *testing.T) {
 		s, err := c.CreateStage(context.Background(), "demo", "staging", spec)
 		assertNoError(t, err)
 		if s == nil {
-			t.Fatal("expected non-nil stage after create")
+			t.Error("expected non-nil stage after create")
+			return
 		}
 		assertEqual(t, "staging", s.Metadata.Name)
 		assertEqual(t, "demo", s.Metadata.Namespace)
@@ -406,7 +407,7 @@ func TestUpdateStage(t *testing.T) {
 			if callCount == 1 {
 				assertSuffix(t, r.URL.Path, "/UpdateResource")
 				assertStageManifest(t, r, spec.PromotionTemplate.Spec.Steps[0].Config)
-				assertNoError(t, json.NewEncoder(w).Encode(resourceResultResponse{
+				assertNoError(t, json.NewEncoder(w).Encode(fixtureResultResponse{
 					Results: []struct {
 						CreatedResourceManifest string `json:"createdResourceManifest,omitempty"`
 						UpdatedResourceManifest string `json:"updatedResourceManifest,omitempty"`
@@ -424,7 +425,8 @@ func TestUpdateStage(t *testing.T) {
 		s, err := c.UpdateStage(context.Background(), "demo", "staging", spec)
 		assertNoError(t, err)
 		if s == nil {
-			t.Fatal("expected non-nil stage after update")
+			t.Error("expected non-nil stage after update")
+			return
 		}
 		assertEqual(t, "staging", s.Metadata.Name)
 	})

@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/joelfernandes23/terraform-provider-kargo/internal/testfixture"
 )
 
 func testAccProtoV6ProviderFactories() map[string]func() (tfprotov6.ProviderServer, error) {
@@ -22,7 +23,7 @@ func testAccProtoV6ProviderFactories() map[string]func() (tfprotov6.ProviderServ
 
 func testKargoServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return testfixture.Server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/akuity.io.kargo.service.v1alpha1.KargoService/AdminLogin" {
 			assertNoError(t, json.NewEncoder(w).Encode(map[string]string{"idToken": "test-jwt"})) //nolint:gosec // test
@@ -89,8 +90,8 @@ func TestProviderResources(t *testing.T) {
 	if resources == nil {
 		t.Error("expected non-nil resources slice")
 	}
-	if len(resources) != 4 {
-		t.Errorf("expected 4 resources, got %d", len(resources))
+	if len(resources) != 5 {
+		t.Errorf("expected 5 resources, got %d", len(resources))
 	}
 }
 
