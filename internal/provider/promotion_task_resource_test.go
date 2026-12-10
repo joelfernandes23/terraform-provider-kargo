@@ -120,7 +120,7 @@ resource "kargo_stage" "test" {
 
 // The version matrix runs this against its disposable Kind cluster.
 func TestAccPromotionTaskLive(t *testing.T) {
-	if os.Getenv("KARGO_LIVE_TESTS") != "1" {
+	if os.Getenv("KARGO_LIVE_TEST") != "1" {
 		t.Skip("requires a disposable Kargo cluster")
 	}
 	project := fmt.Sprintf("tf-task-%d", time.Now().UnixNano())
