@@ -31,7 +31,7 @@ func (c *Client) writePromotionTask(ctx context.Context, method, project, name s
 	if err != nil {
 		return err
 	}
-	return c.writeManifest(ctx, method, manifest)
+	return c.writeManifest(ctx, method, manifest, nil)
 }
 
 func (c *Client) CreatePromotionTask(ctx context.Context, project, name string, spec json.RawMessage) error {

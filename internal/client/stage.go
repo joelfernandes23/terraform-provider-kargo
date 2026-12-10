@@ -156,11 +156,11 @@ func (c *Client) CreateStage(ctx context.Context, project, name string, spec Sta
 		return nil, fmt.Errorf("creating stage %q/%q manifest: %w", project, name, err)
 	}
 
-	if err := c.writeManifest(ctx, http.MethodPost, manifest); err != nil {
+	var stage Stage
+	if err := c.writeManifest(ctx, http.MethodPost, manifest, &stage); err != nil {
 		return nil, fmt.Errorf("creating stage %q/%q: %w", project, name, err)
 	}
-
-	return c.GetStage(ctx, project, name)
+	return &stage, nil
 }
 
 func (c *Client) UpdateStage(ctx context.Context, project, name string, spec StageSpec) (*Stage, error) {
@@ -169,11 +169,11 @@ func (c *Client) UpdateStage(ctx context.Context, project, name string, spec Sta
 		return nil, fmt.Errorf("updating stage %q/%q manifest: %w", project, name, err)
 	}
 
-	if err := c.writeManifest(ctx, http.MethodPut, manifest); err != nil {
+	var stage Stage
+	if err := c.writeManifest(ctx, http.MethodPut, manifest, &stage); err != nil {
 		return nil, fmt.Errorf("updating stage %q/%q: %w", project, name, err)
 	}
-
-	return c.GetStage(ctx, project, name)
+	return &stage, nil
 }
 
 // DeleteStage preserves HTTP 404 for callers that handle an absent Stage.

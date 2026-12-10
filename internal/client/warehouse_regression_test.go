@@ -59,10 +59,10 @@ func TestWarehouseUpdateConflictRetries(t *testing.T) {
 					assertNoError(t, json.NewEncoder(w).Encode(map[string]string{"error": tc.message}))
 					return
 				}
-				_, _ = w.Write([]byte(`{"results":[{}]}`))
+				_, _ = w.Write([]byte(`{"results":[{"updatedResourceManifest":{"metadata":{"name":"name"}}}]}`))
 			})
 			defer srv.Close()
-			err := c.updateWarehouseManifest(context.Background(), []byte("manifest"))
+			err := c.updateWarehouseManifest(context.Background(), []byte("manifest"), &Warehouse{})
 			if (err != nil) != tc.wantError || calls != tc.wantCalls {
 				t.Fatalf("calls=%d error=%v, want calls=%d error=%t", calls, err, tc.wantCalls, tc.wantError)
 			}
@@ -104,7 +104,7 @@ func TestWarehouseUpdateConflictCancellation(t *testing.T) {
 	// Cancel during the backoff, after the first request has returned its conflict.
 	timer := time.AfterFunc(50*time.Millisecond, cancel)
 	defer timer.Stop()
-	if err := c.updateWarehouseManifest(ctx, []byte("manifest")); !errors.Is(err, context.Canceled) {
+	if err := c.updateWarehouseManifest(ctx, []byte("manifest"), &Warehouse{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected cancellation, got %v", err)
 	}
 }

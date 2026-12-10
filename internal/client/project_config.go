@@ -165,10 +165,11 @@ func (c *Client) writeProjectConfig(
 		return nil, fmt.Errorf("%s project config %q manifest: %w", operation, project, err)
 	}
 
-	if err := c.writeManifest(ctx, method, manifest); err != nil {
+	var config ProjectConfig
+	if err := c.writeManifest(ctx, method, manifest, &config); err != nil {
 		return nil, fmt.Errorf("%s project config %q: %w", operation, project, err)
 	}
-	return c.GetProjectConfig(ctx, project)
+	return &config, nil
 }
 
 func (c *Client) DeleteProjectConfig(ctx context.Context, project string) error {

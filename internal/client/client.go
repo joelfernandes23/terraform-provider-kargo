@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -184,10 +185,30 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 	return nil
 }
 
-func (c *Client) writeManifest(ctx context.Context, method string, manifest []byte) error {
+// writeManifest decodes the object Kargo stored into out when out is not nil.
+// Kargo answers GET requests from a cache, so a GET sent right after a write
+// can return 404 or the previous object.
+func (c *Client) writeManifest(ctx context.Context, method string, manifest []byte, out any) error {
 	var result resourceResultResponse
 	if err := c.request(ctx, method, "/resources", manifest, c.token, &result); err != nil {
 		return err
 	}
-	return checkResourceResult(result)
+	if err := checkResourceResult(result); err != nil {
+		return err
+	}
+	if out == nil {
+		return nil
+	}
+	// A PUT creates the object when it does not exist.
+	stored := result.Results[0].UpdatedResourceManifest
+	if len(stored) == 0 || string(stored) == "null" {
+		stored = result.Results[0].CreatedResourceManifest
+	}
+	if len(stored) == 0 || string(stored) == "null" {
+		return errors.New("no resource manifest returned")
+	}
+	if err := json.Unmarshal(stored, out); err != nil {
+		return fmt.Errorf("decoding resource manifest: %w", err)
+	}
+	return nil
 }

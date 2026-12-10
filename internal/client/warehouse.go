@@ -347,7 +347,9 @@ type freightList struct {
 
 type resourceResultResponse struct {
 	Results []struct {
-		Error string `json:"error,omitempty"`
+		CreatedResourceManifest json.RawMessage `json:"createdResourceManifest,omitempty"`
+		UpdatedResourceManifest json.RawMessage `json:"updatedResourceManifest,omitempty"`
+		Error                   string          `json:"error,omitempty"`
 	} `json:"results"`
 }
 
@@ -385,11 +387,11 @@ func (c *Client) CreateWarehouse(ctx context.Context, project, name string, spec
 	if err != nil {
 		return nil, fmt.Errorf("encoding warehouse %q/%q: %w", project, name, err)
 	}
-	if err := c.writeManifest(ctx, http.MethodPost, manifest); err != nil {
+	var warehouse Warehouse
+	if err := c.writeManifest(ctx, http.MethodPost, manifest, &warehouse); err != nil {
 		return nil, fmt.Errorf("creating warehouse %q/%q: %w", project, name, err)
 	}
-
-	return c.GetWarehouse(ctx, project, name)
+	return &warehouse, nil
 }
 
 // GetWarehouse returns (nil, nil) when the Warehouse exists but is being deleted.
@@ -423,18 +425,18 @@ func (c *Client) UpdateWarehouse(ctx context.Context, project, name string, spec
 	if err != nil {
 		return nil, fmt.Errorf("encoding warehouse %q/%q: %w", project, name, err)
 	}
-	if err := c.updateWarehouseManifest(ctx, manifest); err != nil {
+	var warehouse Warehouse
+	if err := c.updateWarehouseManifest(ctx, manifest, &warehouse); err != nil {
 		return nil, fmt.Errorf("updating warehouse %q/%q: %w", project, name, err)
 	}
-
-	return c.GetWarehouse(ctx, project, name)
+	return &warehouse, nil
 }
 
 // Kargo reads the current resourceVersion before updating a manifest. Its
 // controller can update status between those operations, requiring a new request.
-func (c *Client) updateWarehouseManifest(ctx context.Context, manifest []byte) error {
+func (c *Client) updateWarehouseManifest(ctx context.Context, manifest []byte, out *Warehouse) error {
 	for attempt := 0; ; attempt++ {
-		err := c.writeManifest(ctx, http.MethodPut, manifest)
+		err := c.writeManifest(ctx, http.MethodPut, manifest, out)
 		var apiErr *APIError
 		if err == nil || attempt == 2 || !errors.As(err, &apiErr) || apiErr.HTTPStatus != 409 || !strings.Contains(apiErr.Message, "the object has been modified") {
 			return err

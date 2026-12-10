@@ -38,11 +38,11 @@ kind: Project
 metadata:
   name: %s`, name)
 
-	if err := c.writeManifest(ctx, http.MethodPost, []byte(manifest)); err != nil {
+	var project Project
+	if err := c.writeManifest(ctx, http.MethodPost, []byte(manifest), &project); err != nil {
 		return nil, fmt.Errorf("creating project %q: %w", name, err)
 	}
-
-	return c.GetProject(ctx, name)
+	return &project, nil
 }
 
 func (c *Client) GetProject(ctx context.Context, name string) (*Project, error) {
