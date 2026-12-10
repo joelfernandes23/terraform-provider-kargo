@@ -6,37 +6,26 @@ description: |-
 
 # Kargo Provider
 
-Use the Kargo provider to manage [Kargo](https://docs.kargo.io/) Projects, ProjectConfigs, PromotionTasks, Warehouses, and Stages.
+Use the Kargo provider to manage [Kargo](https://docs.kargo.io/) Projects, ProjectConfigs, PromotionTasks, Warehouses, and Stages. ProjectConfigs, PromotionTasks, Warehouses, and Stages belong to a Project and take its name in the `project` argument.
 
 The provider requires Kargo 1.9 or later.
 
 ## Authentication
 
-The provider supports the following authentication methods:
+Authenticate with a bearer token or the Kargo admin password. Set exactly one of `bearer_token` or `admin_password`.
 
-- **Bearer token**
-- **Admin password**
+Each provider argument can also come from an environment variable:
 
-Set exactly one of `bearer_token` or `admin_password`.
-
-Provider arguments can also be set with environment variables:
-
-| Provider Attribute         | Environment Variable              |
-|---------------------------|-----------------------------------|
-| `api_url`                 | `KARGO_API_URL`                   |
-| `bearer_token`            | `KARGO_BEARER_TOKEN`              |
-| `admin_password`          | `KARGO_ADMIN_PASSWORD`            |
-| `insecure_skip_tls_verify`| `KARGO_INSECURE_SKIP_TLS_VERIFY`  |
+| Provider Argument          | Environment Variable             |
+|----------------------------|----------------------------------|
+| `api_url`                  | `KARGO_API_URL`                  |
+| `bearer_token`             | `KARGO_BEARER_TOKEN`             |
+| `admin_password`           | `KARGO_ADMIN_PASSWORD`           |
+| `insecure_skip_tls_verify` | `KARGO_INSECURE_SKIP_TLS_VERIFY` |
 
 `insecure_skip_tls_verify` disables TLS certificate verification.
 
-## Example Usage
-
-{{ tffile "examples/provider/main.tf" }}
-
-## Environment Variable Example
-
-The following environment variables configure admin password authentication without provider arguments:
+With these variables set, the provider block needs no arguments:
 
 ```shell
 export KARGO_API_URL="https://localhost:31443"
@@ -48,8 +37,8 @@ export KARGO_INSECURE_SKIP_TLS_VERIFY="true"
 provider "kargo" {}
 ```
 
-## Project Resources
+## Example Usage
 
-ProjectConfigs, PromotionTasks, Warehouses, and Stages belong to a Project and require its name in the `project` argument.
+{{ tffile "examples/provider/main.tf" }}
 
 {{ .SchemaMarkdown | trimspace }}

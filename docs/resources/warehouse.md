@@ -51,9 +51,7 @@ resource "kargo_warehouse" "example" {
 
 ## Subscription Types
 
-Each `subscription` block must contain exactly one of `image`, `git`, or `chart`.
-
-Subscription order is significant.
+Each `subscription` block must contain exactly one of `image`, `git`, or `chart`. Subscription order is significant.
 
 ## Import
 

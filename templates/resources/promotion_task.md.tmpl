@@ -6,7 +6,7 @@ description: |-
 
 # kargo_promotion_task (Resource)
 
-Provides a Kargo PromotionTask resource. Stages in the same project can reference its ordered steps.
+Provides a Kargo PromotionTask resource. A PromotionTask is an ordered list of promotion steps. Stages in the same Project run it from a step's `task_ref` block.
 
 ## Example Usage
 
@@ -14,7 +14,7 @@ Provides a Kargo PromotionTask resource. Stages in the same project can referenc
 
 ## Import
 
-Import an existing PromotionTask using its project and name.
+Import an existing PromotionTask with `project/name`:
 
 ```shell
 terraform import kargo_promotion_task.checkout example-project/checkout

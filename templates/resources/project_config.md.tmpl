@@ -36,7 +36,7 @@ resource "kargo_project_config" "example" {
 
 ## Import
 
-Import using the Project name:
+Import a ProjectConfig by its Project name:
 
 ```shell
 terraform import kargo_project_config.example example-project

@@ -7,7 +7,7 @@ description: |-
 
 # kargo_project (Resource)
 
-Provides a Kargo Project resource. A Project contains ProjectConfigs, Warehouses, Stages, Freight, and Promotions in a dedicated Kubernetes namespace.
+Provides a Kargo Project resource. A Project holds ProjectConfigs, PromotionTasks, Warehouses, Stages, Freight, and Promotions in its own Kubernetes namespace.
 
 ## Example Usage
 
@@ -19,17 +19,13 @@ resource "kargo_project" "example" {
 
 ## Name Requirements
 
-Project names must be valid Kubernetes DNS-1123 labels:
+`name` must be a Kubernetes DNS-1123 label: 1 to 63 lowercase letters, numbers, and hyphens, starting and ending with a letter or number.
 
-- 1 to 63 characters
-- lowercase letters, numbers, and hyphens only
-- must start and end with a letter or number
-
-Changing `name` replaces the resource. Deleting a Project also deletes its Kubernetes namespace and the Kargo resources in that namespace.
+Changing `name` replaces the resource. Deleting a Project also deletes its Kubernetes namespace and every Kargo resource in it.
 
 ## Import
 
-Import an existing project by name:
+Import an existing Project by name:
 
 ```shell
 terraform import kargo_project.example existing-project
@@ -37,7 +33,7 @@ terraform import kargo_project.example existing-project
 
 ## Project-Scoped Resources
 
-ProjectConfigs, Warehouses, and Stages accept the Project name through the `project` argument:
+Pass the Project name to ProjectConfigs, PromotionTasks, Warehouses, and Stages through their `project` argument:
 
 ```terraform
 project = kargo_project.example.name

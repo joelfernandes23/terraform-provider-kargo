@@ -18,11 +18,11 @@ data "kargo_stage" "example" {
 }
 ```
 
-A promotion step that references a reusable task exposes its name and kind in `task_ref`.
+In `promotion_template`, a step that runs a PromotionTask reports the task's name and kind in `task_ref`. `vars` lists the values passed to each step.
 
 ## Status and Freight State
 
-The `freight` attribute contains the current Freight collection. Entries are sorted by origin.
+`freight` holds the Stage's current Freight collection, sorted by origin.
 
 ## Example Output
 

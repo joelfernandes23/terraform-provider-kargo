@@ -28,7 +28,7 @@ resource "kargo_project" "example" {
 }
 ```
 
-Run `terraform init`, followed by `terraform plan`.
+Run `terraform init`, then `terraform plan`.
 
 > [!WARNING]
 > This provider is prerelease software. Pin its version and review the changelog before upgrading.
@@ -94,7 +94,7 @@ resource "kargo_project_config" "example" {
 
 ## Authentication
 
-The provider supports either a bearer token or the Kargo admin password:
+Authenticate with a bearer token or the Kargo admin password:
 
 ```terraform
 provider "kargo" {
@@ -103,7 +103,7 @@ provider "kargo" {
 }
 ```
 
-For local development, environment variables can also be used:
+For local development, set environment variables instead:
 
 ```shell
 export KARGO_API_URL="https://localhost:31443"
@@ -130,7 +130,7 @@ go test -v -count=1 -parallel=4 -timeout 30m ./...
 
 ## Documentation
 
-Generated Terraform Registry-style docs live in [`docs/`](docs/). Regenerate them with:
+[`docs/`](docs/) holds the generated Terraform Registry docs. Regenerate them with:
 
 ```shell
 make docs
@@ -138,4 +138,4 @@ make docs
 
 ## Compatibility
 
-The acceptance test matrix targets Kargo `1.9.5`, `1.10.19`, `1.11.13`, `1.12.8`, and the latest stable chart. Each job creates and destroys a Project, ProjectConfig, Warehouse, PromotionTask, and Stage against the installed server. The provider requires Kargo 1.9 or later.
+The provider requires Kargo 1.9 or later. The acceptance test matrix covers Kargo `1.9.5`, `1.10.19`, `1.11.13`, `1.12.8`, and the latest stable chart. Each job creates and destroys a Project, ProjectConfig, Warehouse, PromotionTask, and Stage on the installed server.

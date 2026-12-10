@@ -84,11 +84,13 @@ resource "kargo_stage" "prod" {
 
 ## Freight Requests
 
-Each `requested_freight` block defines a Warehouse origin. `sources.direct` permits Freight directly from the Warehouse. `sources.stages` permits Freight from the specified upstream Stages.
+Each `requested_freight` block names a Warehouse origin. Set `sources.direct` to accept Freight directly from the Warehouse. List upstream Stages in `sources.stages` to accept Freight from those Stages.
 
 ## Promotion Steps
 
-Each `step` in `promotion_template` defines a Kargo promotion step. A runner step sets `uses` and accepts a JSON object string in `config`. To run a reusable task, specify a `task_ref` block. Each `vars` block passes a named value to the step; for a `task_ref` step, it sets a variable declared by the task.
+Each `step` in `promotion_template` is one Kargo promotion step, and steps run in order. A step sets exactly one of `uses` or `task_ref`.
+
+Use `uses` to name a step runner and pass its settings as a JSON object string in `config`. Use `task_ref` to run a PromotionTask; these steps do not accept `config`. Each `vars` block passes a named value to the step. On a `task_ref` step, it sets a variable the task declares.
 
 ```terraform
 promotion_template {
