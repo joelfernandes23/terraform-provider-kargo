@@ -88,7 +88,22 @@ Each `requested_freight` block defines a Warehouse origin. `sources.direct` perm
 
 ## Promotion Steps
 
-Each `step` in `promotion_template` defines a Kargo promotion step. The `config` argument accepts a JSON object string.
+Each `step` in `promotion_template` defines a Kargo promotion step. A runner step sets `uses` and accepts a JSON object string in `config`. To run a reusable task, specify a `task_ref` block. Each `vars` block passes a named value to the step; for a `task_ref` step, it sets a variable declared by the task.
+
+```terraform
+promotion_template {
+  step {
+    task_ref {
+      name = kargo_promotion_task.checkout.name
+    }
+
+    vars {
+      name  = "branch"
+      value = "main"
+    }
+  }
+}
+```
 
 ## Import
 
@@ -130,7 +145,27 @@ Optional:
 
 - `as` (String) Alias for referencing this step's output.
 - `config` (String) Step configuration in JSON format.
-- `uses` (String) Name of the promotion step runner (for example git-clone). Required.
+- `task_ref` (Block, Optional) Reusable task for this step. Specify exactly one of task_ref or uses. (see [below for nested schema](#nestedblock--promotion_template--step--task_ref))
+- `uses` (String) Name of the promotion step runner (for example git-clone). Specify exactly one of uses or task_ref.
+- `vars` (Block List) Variables passed to the step, in order. For a task_ref step, these set the values of the task's declared variables. (see [below for nested schema](#nestedblock--promotion_template--step--vars))
+
+<a id="nestedblock--promotion_template--step--task_ref"></a>
+### Nested Schema for `promotion_template.step.task_ref`
+
+Optional:
+
+- `kind` (String) Task kind. Defaults to PromotionTask.
+- `name` (String) Name of the referenced task. Required within task_ref.
+
+
+<a id="nestedblock--promotion_template--step--vars"></a>
+### Nested Schema for `promotion_template.step.vars`
+
+Required:
+
+- `name` (String) Name of the variable.
+- `value` (String) Value of the variable. Accepts a literal string or a Kargo expression.
+
 
 
 

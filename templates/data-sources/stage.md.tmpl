@@ -13,6 +13,8 @@ Retrieves information about a Kargo Stage.
 
 {{ tffile "examples/data-sources/kargo_stage/data-source.tf" }}
 
+A promotion step that references a reusable task exposes its name and kind in `task_ref`.
+
 ## Status and Freight State
 
 The `freight` attribute contains the current Freight collection. Entries are sorted by origin.

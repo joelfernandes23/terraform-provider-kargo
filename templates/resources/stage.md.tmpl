@@ -19,7 +19,22 @@ Each `requested_freight` block defines a Warehouse origin. `sources.direct` perm
 
 ## Promotion Steps
 
-Each `step` in `promotion_template` defines a Kargo promotion step. The `config` argument accepts a JSON object string.
+Each `step` in `promotion_template` defines a Kargo promotion step. A runner step sets `uses` and accepts a JSON object string in `config`. To run a reusable task, specify a `task_ref` block. Each `vars` block passes a named value to the step; for a `task_ref` step, it sets a variable declared by the task.
+
+```terraform
+promotion_template {
+  step {
+    task_ref {
+      name = kargo_promotion_task.checkout.name
+    }
+
+    vars {
+      name  = "branch"
+      value = "main"
+    }
+  }
+}
+```
 
 ## Import
 

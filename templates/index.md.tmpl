@@ -6,7 +6,9 @@ description: |-
 
 # Kargo Provider
 
-Use the Kargo provider to manage [Kargo](https://docs.kargo.io/) Projects, ProjectConfigs, Warehouses, and Stages.
+Use the Kargo provider to manage [Kargo](https://docs.kargo.io/) Projects, ProjectConfigs, PromotionTasks, Warehouses, and Stages.
+
+The provider requires Kargo 1.9 or later.
 
 ## Authentication
 
@@ -48,6 +50,6 @@ provider "kargo" {}
 
 ## Project Resources
 
-ProjectConfigs, Warehouses, and Stages belong to a Project and require its name in the `project` argument.
+ProjectConfigs, PromotionTasks, Warehouses, and Stages belong to a Project and require its name in the `project` argument.
 
 {{ .SchemaMarkdown | trimspace }}

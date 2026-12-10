@@ -3,6 +3,8 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -109,13 +111,8 @@ func TestNewClient_BearerToken(t *testing.T) {
 func TestNewClient_AdminPassword(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assertEqual(t, http.MethodPost, r.Method)
-		assertSuffix(t, r.URL.Path, "/AdminLogin")
-		assertEqual(t, "application/json", r.Header.Get("Content-Type"))
-
-		var req adminLoginRequest
-		assertNoError(t, json.NewDecoder(r.Body).Decode(&req))
-		assertEqual(t, "admin-pass", req.Password)
-
+		assertSuffix(t, r.URL.Path, "/v1beta1/login")
+		assertEqual(t, "Bearer admin-pass", r.Header.Get("Authorization"))
 		w.Header().Set("Content-Type", "application/json")
 		assertNoError(t, json.NewEncoder(w).Encode(adminLoginResponse{IDToken: "jwt-from-server"})) //nolint:gosec // test fixture
 	}))
@@ -168,7 +165,7 @@ func TestNewClient_AdminLoginBadJSON(t *testing.T) {
 		APIURL:        srv.URL,
 		AdminPassword: "admin",
 	})
-	assertErrorContains(t, err, "decoding login response")
+	assertErrorContains(t, err, "decoding response for POST /login")
 }
 
 func TestNewClient_BearerTokenPreferredOverAdminPassword(t *testing.T) {
@@ -200,11 +197,11 @@ func TestNewClient_TrailingSlashTrimmed(t *testing.T) {
 	assertEqual(t, srv.URL, c.baseURL)
 }
 
-func TestDo(t *testing.T) {
+func TestRequest(t *testing.T) {
 	t.Run("sends auth header and unmarshals response", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assertEqual(t, "Bearer test-token", r.Header.Get("Authorization"))
-			assertEqual(t, "application/json", r.Header.Get("Content-Type"))
+			assertEqual(t, "text/plain", r.Header.Get("Content-Type"))
 			assertSuffix(t, r.URL.Path, "/TestMethod")
 
 			var body map[string]string
@@ -218,7 +215,7 @@ func TestDo(t *testing.T) {
 
 		c := &Client{baseURL: srv.URL, token: "test-token", httpClient: srv.Client()}
 		var resp map[string]string
-		err := c.Do(context.Background(), "TestMethod", map[string]string{"foo": "bar"}, &resp)
+		err := c.request(context.Background(), http.MethodPost, "/TestMethod", []byte(`{"foo":"bar"}`), c.token, &resp)
 		assertNoError(t, err)
 		assertEqual(t, "ok", resp["result"])
 	})
@@ -230,7 +227,7 @@ func TestDo(t *testing.T) {
 		defer srv.Close()
 
 		c := &Client{baseURL: srv.URL, token: "tok", httpClient: srv.Client()}
-		err := c.Do(context.Background(), "SomeMethod", map[string]string{}, nil)
+		err := c.request(context.Background(), http.MethodPost, "/SomeMethod", nil, c.token, nil)
 		assertNoError(t, err)
 	})
 
@@ -242,7 +239,7 @@ func TestDo(t *testing.T) {
 		defer srv.Close()
 
 		c := &Client{baseURL: srv.URL, token: "tok", httpClient: srv.Client()}
-		err := c.Do(context.Background(), "Missing", struct{}{}, nil)
+		err := c.request(context.Background(), http.MethodPost, "/Missing", nil, c.token, nil)
 		assertErrorContains(t, err, "HTTP 404")
 	})
 
@@ -254,7 +251,7 @@ func TestDo(t *testing.T) {
 		defer srv.Close()
 
 		c := &Client{baseURL: srv.URL, token: "tok", httpClient: srv.Client()}
-		err := c.Do(context.Background(), "Missing", struct{}{}, nil)
+		err := c.request(context.Background(), http.MethodPost, "/Missing", nil, c.token, nil)
 		assertErrorContains(t, err, "not_found")
 		if !IsNotFound(err) {
 			t.Error("expected IsNotFound to return true")
@@ -269,13 +266,13 @@ func TestDo(t *testing.T) {
 
 		c := &Client{baseURL: srv.URL, token: "tok", httpClient: srv.Client()}
 		var resp map[string]string
-		err := c.Do(context.Background(), "BadJSON", struct{}{}, &resp)
+		err := c.request(context.Background(), http.MethodPost, "/BadJSON", nil, c.token, &resp)
 		assertErrorContains(t, err, "decoding response")
 	})
 
 	t.Run("connection error", func(t *testing.T) {
 		c := &Client{baseURL: "http://127.0.0.1:1", token: "tok", httpClient: &http.Client{}}
-		err := c.Do(context.Background(), "Fail", struct{}{}, nil)
+		err := c.request(context.Background(), http.MethodPost, "/Fail", nil, c.token, nil)
 		assertErrorContains(t, err, "executing request")
 	})
 
@@ -289,24 +286,18 @@ func TestDo(t *testing.T) {
 		cancel()
 
 		c := &Client{baseURL: srv.URL, token: "tok", httpClient: srv.Client()}
-		err := c.Do(ctx, "Canceled", struct{}{}, nil)
+		err := c.request(ctx, http.MethodPost, "/Canceled", nil, c.token, nil)
 		assertErrorContains(t, err, "executing request")
 	})
 }
 
-func TestDoUnary_MarshalError(t *testing.T) {
-	c := &Client{baseURL: "http://localhost", token: "tok", httpClient: &http.Client{}}
-	err := c.Do(context.Background(), "Test", make(chan int), nil)
-	assertErrorContains(t, err, "marshaling request")
-}
-
-func TestDoUnary_InvalidURL(t *testing.T) {
+func TestRequest_InvalidURL(t *testing.T) {
 	c := &Client{baseURL: "://bad-url", token: "tok", httpClient: &http.Client{}}
-	err := c.Do(context.Background(), "Test", struct{}{}, nil)
+	err := c.request(context.Background(), http.MethodPost, "/Test", nil, c.token, nil)
 	assertErrorContains(t, err, "creating request")
 }
 
-func TestDoUnary_ReadBodyError(t *testing.T) {
+func TestRequest_ReadBodyError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Length", "100")
 		w.WriteHeader(http.StatusOK)
@@ -314,7 +305,7 @@ func TestDoUnary_ReadBodyError(t *testing.T) {
 	defer srv.Close()
 
 	c := &Client{baseURL: srv.URL, token: "tok", httpClient: srv.Client()}
-	err := c.Do(context.Background(), "ReadFail", struct{}{}, nil)
+	err := c.request(context.Background(), http.MethodPost, "/ReadFail", nil, c.token, nil)
 	assertErrorContains(t, err, "reading response body")
 }
 
@@ -410,4 +401,42 @@ func containsInner(s, substr string) bool {
 		}
 	}
 	return false
+}
+
+func TestRequestErrorCodes(t *testing.T) {
+	cases := []struct {
+		method string
+		status int
+		code   string
+	}{
+		{http.MethodGet, http.StatusBadRequest, "invalid_argument"},
+		{http.MethodGet, http.StatusUnauthorized, "unauthenticated"},
+		{http.MethodGet, http.StatusForbidden, "permission_denied"},
+		{http.MethodGet, http.StatusNotFound, "not_found"},
+		{http.MethodPost, http.StatusConflict, "already_exists"},
+		{http.MethodPut, http.StatusConflict, "aborted"},
+		{http.MethodPost, http.StatusUnprocessableEntity, "invalid_argument"},
+		{http.MethodGet, http.StatusTooManyRequests, "resource_exhausted"},
+		{http.MethodGet, http.StatusInternalServerError, "internal"},
+		{http.MethodGet, http.StatusServiceUnavailable, "unavailable"},
+		{http.MethodGet, http.StatusTeapot, "unknown"},
+	}
+	for _, tc := range cases {
+		t.Run(fmt.Sprintf("%s %d", tc.method, tc.status), func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(`{"error":"boom"}`))
+			}))
+			defer srv.Close()
+
+			c := &Client{baseURL: srv.URL, token: "tok", httpClient: srv.Client()}
+			err := c.request(context.Background(), tc.method, "/x", nil, c.token, nil)
+			var apiErr *APIError
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("expected APIError, got %v", err)
+			}
+			assertEqual(t, tc.code, apiErr.Code)
+			assertEqual(t, "boom", apiErr.Message)
+		})
+	}
 }

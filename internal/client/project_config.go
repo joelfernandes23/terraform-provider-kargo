@@ -2,9 +2,9 @@ package client
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/http"
 )
 
 type ProjectConfig struct {
@@ -113,24 +113,14 @@ type WebhookReceiverDetails struct {
 }
 
 func (c *Client) GetProjectConfig(ctx context.Context, project string) (*ProjectConfig, error) {
-	var resp struct {
-		Raw []byte `json:"raw"`
+	var obj ProjectConfig
+	if err := c.request(ctx, http.MethodGet, projectPath(project)+"/config", nil, c.token, &obj); err != nil {
+		return nil, fmt.Errorf("getting project config: %w", err)
 	}
-	if err := c.Do(ctx, "GetProjectConfig", map[string]string{
-		"project": project,
-		"format":  "RAW_FORMAT_JSON",
-	}, &resp); err != nil {
-		return nil, fmt.Errorf("getting project config %q: %w", project, err)
-	}
-
-	var config ProjectConfig
-	if err := json.Unmarshal(resp.Raw, &config); err != nil {
-		return nil, fmt.Errorf("decoding project config %q manifest: %w", project, err)
-	}
-	if config.Metadata.DeletionTimestamp != nil {
+	if obj.Metadata.DeletionTimestamp != nil {
 		return nil, nil
 	}
-	return &config, nil
+	return &obj, nil
 }
 
 type projectConfigManifest struct {
@@ -156,11 +146,11 @@ func marshalProjectConfigManifest(project string, spec ProjectConfigSpec) ([]byt
 }
 
 func (c *Client) CreateProjectConfig(ctx context.Context, project string, spec ProjectConfigSpec) (*ProjectConfig, error) {
-	return c.writeProjectConfig(ctx, "CreateResource", "creating", project, spec)
+	return c.writeProjectConfig(ctx, http.MethodPost, "creating", project, spec)
 }
 
 func (c *Client) UpdateProjectConfig(ctx context.Context, project string, spec ProjectConfigSpec) (*ProjectConfig, error) {
-	return c.writeProjectConfig(ctx, "UpdateResource", "updating", project, spec)
+	return c.writeProjectConfig(ctx, http.MethodPut, "updating", project, spec)
 }
 
 func (c *Client) writeProjectConfig(
@@ -175,20 +165,14 @@ func (c *Client) writeProjectConfig(
 		return nil, fmt.Errorf("%s project config %q manifest: %w", operation, project, err)
 	}
 
-	var resp resourceResultResponse
-	if err := c.Do(ctx, method, map[string]string{
-		"manifest": base64.StdEncoding.EncodeToString(manifest),
-	}, &resp); err != nil {
-		return nil, fmt.Errorf("%s project config %q: %w", operation, project, err)
-	}
-	if err := checkResourceResult(resp); err != nil {
+	if err := c.writeManifest(ctx, method, manifest); err != nil {
 		return nil, fmt.Errorf("%s project config %q: %w", operation, project, err)
 	}
 	return c.GetProjectConfig(ctx, project)
 }
 
 func (c *Client) DeleteProjectConfig(ctx context.Context, project string) error {
-	if err := c.Do(ctx, "DeleteProjectConfig", map[string]string{"project": project}, nil); err != nil {
+	if err := c.request(ctx, http.MethodDelete, projectPath(project)+"/config", nil, c.token, nil); err != nil {
 		return fmt.Errorf("deleting project config %q: %w", project, err)
 	}
 	return nil

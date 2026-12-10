@@ -1,0 +1,23 @@
+---
+page_title: "kargo_promotion_task Resource - Kargo"
+description: |-
+  Provides a Kargo PromotionTask resource.
+---
+
+# kargo_promotion_task (Resource)
+
+Provides a Kargo PromotionTask resource. Stages in the same project can reference its ordered steps.
+
+## Example Usage
+
+{{ tffile "examples/resources/kargo_promotion_task/resource.tf" }}
+
+## Import
+
+Import an existing PromotionTask using its project and name.
+
+```shell
+terraform import kargo_promotion_task.checkout example-project/checkout
+```
+
+{{ .SchemaMarkdown | trimspace }}

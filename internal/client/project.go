@@ -2,8 +2,8 @@ package client
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
+	"net/http"
 )
 
 type ProjectMetadata struct {
@@ -32,26 +32,13 @@ type Project struct {
 	Status   ProjectStatus   `json:"status,omitempty"`
 }
 
-type getProjectResponse struct {
-	Project Project `json:"project"`
-}
-
-type createResourceResponse struct {
-	Results []struct {
-		CreatedResourceManifest string `json:"createdResourceManifest"`
-	} `json:"results"`
-}
-
 func (c *Client) CreateProject(ctx context.Context, name string) (*Project, error) {
 	manifest := fmt.Sprintf(`apiVersion: kargo.akuity.io/v1alpha1
 kind: Project
 metadata:
   name: %s`, name)
 
-	encoded := base64.StdEncoding.EncodeToString([]byte(manifest))
-
-	var resp createResourceResponse
-	if err := c.Do(ctx, "CreateResource", map[string]string{"manifest": encoded}, &resp); err != nil {
+	if err := c.writeManifest(ctx, http.MethodPost, []byte(manifest)); err != nil {
 		return nil, fmt.Errorf("creating project %q: %w", name, err)
 	}
 
@@ -59,21 +46,18 @@ metadata:
 }
 
 func (c *Client) GetProject(ctx context.Context, name string) (*Project, error) {
-	var resp getProjectResponse
-	if err := c.Do(ctx, "GetProject", map[string]string{"name": name}, &resp); err != nil {
-		return nil, fmt.Errorf("getting project %q: %w", name, err)
+	var obj Project
+	if err := c.request(ctx, http.MethodGet, projectPath(name), nil, c.token, &obj); err != nil {
+		return nil, fmt.Errorf("getting project: %w", err)
 	}
-
-	// project is being deleted
-	if resp.Project.Metadata.DeletionTimestamp != nil {
+	if obj.Metadata.DeletionTimestamp != nil {
 		return nil, nil
 	}
-
-	return &resp.Project, nil
+	return &obj, nil
 }
 
 func (c *Client) DeleteProject(ctx context.Context, name string) error {
-	if err := c.Do(ctx, "DeleteProject", map[string]string{"name": name}, nil); err != nil {
+	if err := c.request(ctx, http.MethodDelete, projectPath(name), nil, c.token, nil); err != nil {
 		return fmt.Errorf("deleting project %q: %w", name, err)
 	}
 	return nil

@@ -39,7 +39,7 @@ func TestCreateWarehouse(t *testing.T) {
 				assertEqual(t, "SemVer", image["imageSelectionStrategy"].(string))
 				assertEqual(t, "linux/amd64", image["platform"].(string))
 
-				assertNoError(t, json.NewEncoder(w).Encode(resourceResultResponse{
+				assertNoError(t, json.NewEncoder(w).Encode(fixtureResultResponse{
 					Results: []struct {
 						CreatedResourceManifest string `json:"createdResourceManifest,omitempty"`
 						UpdatedResourceManifest string `json:"updatedResourceManifest,omitempty"`
@@ -389,7 +389,7 @@ func TestUpdateWarehouse(t *testing.T) {
 				image := subscriptions[0].(map[string]any)["image"].(map[string]any)
 				assertEqual(t, "^2.0.0", image["constraint"].(string))
 
-				assertNoError(t, json.NewEncoder(w).Encode(resourceResultResponse{
+				assertNoError(t, json.NewEncoder(w).Encode(fixtureResultResponse{
 					Results: []struct {
 						CreatedResourceManifest string `json:"createdResourceManifest,omitempty"`
 						UpdatedResourceManifest string `json:"updatedResourceManifest,omitempty"`
@@ -422,7 +422,7 @@ func TestUpdateWarehouse(t *testing.T) {
 	t.Run("zero results", func(t *testing.T) {
 		c, srv := testClientWithServer(t, func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			assertNoError(t, json.NewEncoder(w).Encode(resourceResultResponse{}))
+			assertNoError(t, json.NewEncoder(w).Encode(fixtureResultResponse{}))
 		})
 		defer srv.Close()
 

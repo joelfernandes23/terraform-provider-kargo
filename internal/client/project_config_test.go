@@ -67,7 +67,7 @@ func TestGetProjectConfig(t *testing.T) {
 		})
 		defer srv.Close()
 		_, err := c.GetProjectConfig(context.Background(), "demo")
-		assertErrorContains(t, err, "decoding project config")
+		assertErrorContains(t, err, "decoding response")
 	})
 
 	t.Run("API error", func(t *testing.T) {

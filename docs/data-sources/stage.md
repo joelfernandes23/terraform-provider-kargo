@@ -18,6 +18,8 @@ data "kargo_stage" "example" {
 }
 ```
 
+A promotion step that references a reusable task exposes its name and kind in `task_ref`.
+
 ## Status and Freight State
 
 The `freight` attribute contains the current Freight collection. Entries are sorted by origin.
@@ -123,7 +125,27 @@ Read-Only:
 
 - `as` (String) Alias for referencing this step's output.
 - `config` (String) Step configuration as a JSON object string.
+- `task_ref` (Attributes) Reusable task referenced by this step. (see [below for nested schema](#nestedatt--promotion_template--step--task_ref))
 - `uses` (String) Name of the promotion step runner (for example git-clone).
+- `vars` (Attributes List) Variables passed to the step, in order. (see [below for nested schema](#nestedatt--promotion_template--step--vars))
+
+<a id="nestedatt--promotion_template--step--task_ref"></a>
+### Nested Schema for `promotion_template.step.task_ref`
+
+Read-Only:
+
+- `kind` (String) Kind of the task.
+- `name` (String) Name of the task.
+
+
+<a id="nestedatt--promotion_template--step--vars"></a>
+### Nested Schema for `promotion_template.step.vars`
+
+Read-Only:
+
+- `name` (String) Name of the variable.
+- `value` (String) Value of the variable.
+
 
 
 

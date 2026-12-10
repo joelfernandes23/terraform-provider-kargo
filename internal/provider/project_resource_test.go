@@ -11,6 +11,7 @@ import (
 	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/joelfernandes23/terraform-provider-kargo/internal/client"
+	"github.com/joelfernandes23/terraform-provider-kargo/internal/testfixture"
 )
 
 func TestProjectResourceMetadata(t *testing.T) {
@@ -105,7 +106,7 @@ func testProjectServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	projects := map[string]bool{}
 
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return testfixture.Server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 
 		switch {

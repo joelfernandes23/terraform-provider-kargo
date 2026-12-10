@@ -89,6 +89,7 @@ func (p *KargoProvider) Resources(_ context.Context) []func() resource.Resource 
 		NewProjectResource,
 		NewWarehouseResource,
 		NewStageResource,
+		NewPromotionTaskResource,
 		NewProjectConfigResource,
 	}
 }

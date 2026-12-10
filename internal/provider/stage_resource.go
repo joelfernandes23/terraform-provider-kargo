@@ -55,10 +55,22 @@ type StagePromotionTemplateModel struct {
 	Step []StageStepModel `tfsdk:"step"`
 }
 
+type TaskReferenceModel struct {
+	Name types.String `tfsdk:"name"`
+	Kind types.String `tfsdk:"kind"`
+}
+
+type StageStepVarModel struct {
+	Name  types.String `tfsdk:"name"`
+	Value types.String `tfsdk:"value"`
+}
+
 type StageStepModel struct {
-	Uses   types.String         `tfsdk:"uses"`
-	As     types.String         `tfsdk:"as"`
-	Config jsontypes.Normalized `tfsdk:"config"`
+	TaskRef *TaskReferenceModel  `tfsdk:"task_ref"`
+	Uses    types.String         `tfsdk:"uses"`
+	As      types.String         `tfsdk:"as"`
+	Vars    []StageStepVarModel  `tfsdk:"vars"`
+	Config  jsontypes.Normalized `tfsdk:"config"`
 }
 
 func NewStageResource() resource.Resource {
@@ -159,10 +171,28 @@ func (r *StageResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 							listvalidator.SizeAtLeast(1),
 						},
 						NestedObject: schema.NestedBlockObject{
+							Blocks: map[string]schema.Block{
+								"task_ref": schema.SingleNestedBlock{
+									Description: "Reusable task for this step. Specify exactly one of task_ref or uses.",
+									Attributes: map[string]schema.Attribute{
+										"name": schema.StringAttribute{Optional: true, Description: "Name of the referenced task. Required within task_ref.", Validators: []validator.String{stringvalidator.LengthAtLeast(1)}},
+										"kind": schema.StringAttribute{Optional: true, Description: "Task kind. Defaults to PromotionTask.", Validators: []validator.String{stringvalidator.OneOf("PromotionTask", "ClusterPromotionTask")}},
+									},
+								},
+								"vars": schema.ListNestedBlock{
+									Description: "Variables passed to the step, in order. For a task_ref step, these set the values of the task's declared variables.",
+									NestedObject: schema.NestedBlockObject{
+										Attributes: map[string]schema.Attribute{
+											"name":  schema.StringAttribute{Required: true, Description: "Name of the variable.", Validators: []validator.String{stringvalidator.LengthAtLeast(1)}},
+											"value": schema.StringAttribute{Required: true, Description: "Value of the variable. Accepts a literal string or a Kargo expression.", Validators: []validator.String{stringvalidator.LengthAtLeast(1)}},
+										},
+									},
+								},
+							},
 							Attributes: map[string]schema.Attribute{
 								"uses": schema.StringAttribute{
 									Optional:    true,
-									Description: "Name of the promotion step runner (for example git-clone). Required.",
+									Description: "Name of the promotion step runner (for example git-clone). Specify exactly one of uses or task_ref.",
 									Validators: []validator.String{
 										stringvalidator.LengthAtLeast(1),
 									},
@@ -397,15 +427,27 @@ func expandStageSpec(ctx context.Context, data *StageResourceModel) (client.Stag
 
 		steps := make([]client.PromotionStep, 0, len(data.PromotionTemplate.Step))
 		for j, step := range data.PromotionTemplate.Step {
-			if valueString(step.Uses) == "" {
-				return client.StageSpec{}, fmt.Errorf("promotion_template step %d uses must be set", j)
+			if valueString(step.Uses) == "" && step.TaskRef == nil {
+				return client.StageSpec{}, fmt.Errorf("promotion_template step %d uses must be set when task_ref is omitted", j)
 			}
 			expanded := client.PromotionStep{
 				Uses: step.Uses.ValueString(),
 				As:   valueString(step.As),
 			}
+			if ref := step.TaskRef; ref != nil {
+				if expanded.Uses != "" || !step.Config.IsNull() {
+					return client.StageSpec{}, fmt.Errorf("promotion_template step %d task_ref cannot be combined with uses or config", j)
+				}
+				if ref.Name.ValueString() == "" {
+					return client.StageSpec{}, fmt.Errorf("promotion_template step %d task_ref requires a name", j)
+				}
+				expanded.Task = &client.TaskReference{Name: ref.Name.ValueString(), Kind: ref.Kind.ValueString()}
+			}
 			if !step.Config.IsNull() && !step.Config.IsUnknown() {
 				expanded.Config = json.RawMessage(step.Config.ValueString())
+			}
+			for _, v := range step.Vars {
+				expanded.Vars = append(expanded.Vars, client.ExpressionVariable{Name: v.Name.ValueString(), Value: v.Value.ValueString()})
 			}
 			steps = append(steps, expanded)
 		}
@@ -507,10 +549,18 @@ func flattenStage(ctx context.Context, project string, stage *client.Stage, prio
 				priorAs = priorStep.As
 			}
 
+			ref := flattenTaskReference(step.Task)
+			if task := step.Task; task != nil {
+				if task.Kind == "PromotionTask" && priorStep != nil && priorStep.TaskRef != nil && priorStep.TaskRef.Kind.IsNull() {
+					ref.Kind = types.StringNull()
+				}
+			}
 			steps = append(steps, StageStepModel{
-				Uses:   types.StringValue(step.Uses),
-				As:     optionalStringValue(step.As, priorAs),
-				Config: flattenStepConfig(step.Config),
+				TaskRef: ref,
+				Uses:    computedStringValue(step.Uses),
+				As:      optionalStringValue(step.As, priorAs),
+				Vars:    flattenStepVars(step.Vars),
+				Config:  flattenStepConfig(step.Config),
 			})
 		}
 		data.PromotionTemplate = &StagePromotionTemplateModel{Step: steps}
@@ -529,4 +579,21 @@ func flattenStepConfig(server json.RawMessage) jsontypes.Normalized {
 		return jsontypes.NewNormalizedNull()
 	}
 	return jsontypes.NewNormalizedValue(string(server))
+}
+
+// flattenStepVars always returns a non-nil slice: an absent vars block list is
+// an empty list, not null.
+func flattenStepVars(vars []client.ExpressionVariable) []StageStepVarModel {
+	out := make([]StageStepVarModel, 0, len(vars))
+	for _, v := range vars {
+		out = append(out, StageStepVarModel{Name: types.StringValue(v.Name), Value: computedStringValue(v.Value)})
+	}
+	return out
+}
+
+func flattenTaskReference(task *client.TaskReference) *TaskReferenceModel {
+	if task == nil {
+		return nil
+	}
+	return &TaskReferenceModel{Name: types.StringValue(task.Name), Kind: computedStringValue(task.Kind)}
 }

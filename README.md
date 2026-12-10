@@ -4,7 +4,7 @@
 [![Terraform Registry](https://img.shields.io/badge/Terraform-Registry-7B42BC?logo=terraform)](https://registry.terraform.io/providers/joelfernandes23/kargo/latest)
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL%202.0-brightgreen.svg)](LICENSE)
 
-Manage [Kargo](https://kargo.io/) Projects, ProjectConfigs, Warehouses, and Stages with Terraform.
+Manage [Kargo](https://kargo.io/) Projects, ProjectConfigs, PromotionTasks, Warehouses, and Stages with Terraform.
 
 ## Quick Start
 
@@ -38,6 +38,7 @@ Run `terraform init`, followed by `terraform plan`.
 - `kargo_project` resource and data source
 - `kargo_project_config` resource and data source
 - `kargo_warehouse` resource and data source
+- `kargo_promotion_task` resource
 - `kargo_stage` resource and data source
 
 See the [Terraform Registry documentation](https://registry.terraform.io/providers/joelfernandes23/kargo/latest/docs) for schemas and examples.
@@ -112,7 +113,7 @@ export KARGO_INSECURE_SKIP_TLS_VERIFY="true"
 
 ## Local Development
 
-The development environment installs Kargo chart version `1.9.5`.
+The development environment installs Kargo chart version `1.12.8` by default. To select another release, run `make devenv-up KARGO_VERSION=1.11.13`.
 
 ```shell
 make devenv-up
@@ -137,4 +138,4 @@ make docs
 
 ## Compatibility
 
-The provider is currently developed and tested against Kargo `v1.9.5`. Compatibility with newer Kargo versions is intended, but not guaranteed while the provider is prerelease.
+The acceptance test matrix targets Kargo `1.9.5`, `1.10.19`, `1.11.13`, `1.12.8`, and the latest stable chart. Each job creates and destroys a Project, ProjectConfig, Warehouse, PromotionTask, and Stage against the installed server. The provider requires Kargo 1.9 or later.

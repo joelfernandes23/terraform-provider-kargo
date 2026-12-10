@@ -2,9 +2,10 @@ package client
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -241,23 +242,17 @@ type ApprovedStage struct {
 	ApprovedAt KargoTime `json:"approvedAt,omitempty"`
 }
 
-type getWarehouseResponse struct {
-	Warehouse Warehouse `json:"warehouse"`
-}
-
 type queryFreightResponse struct {
 	Groups map[string]freightList `json:"groups"`
 }
 
 type freightList struct {
-	Freight []Freight `json:"freight"`
+	Freight []Freight `json:"items"`
 }
 
 type resourceResultResponse struct {
 	Results []struct {
-		CreatedResourceManifest string `json:"createdResourceManifest,omitempty"`
-		UpdatedResourceManifest string `json:"updatedResourceManifest,omitempty"`
-		Error                   string `json:"error,omitempty"`
+		Error string `json:"error,omitempty"`
 	} `json:"results"`
 }
 
@@ -295,13 +290,7 @@ func checkResourceResult(resp resourceResultResponse) error {
 }
 
 func (c *Client) CreateWarehouse(ctx context.Context, project, name string, spec WarehouseSpec) (*Warehouse, error) {
-	encoded := base64.StdEncoding.EncodeToString(marshalWarehouseManifest(project, name, spec))
-
-	var resp resourceResultResponse
-	if err := c.Do(ctx, "CreateResource", map[string]string{"manifest": encoded}, &resp); err != nil {
-		return nil, fmt.Errorf("creating warehouse %q/%q: %w", project, name, err)
-	}
-	if err := checkResourceResult(resp); err != nil {
+	if err := c.writeManifest(ctx, http.MethodPost, marshalWarehouseManifest(project, name, spec)); err != nil {
 		return nil, fmt.Errorf("creating warehouse %q/%q: %w", project, name, err)
 	}
 
@@ -310,25 +299,20 @@ func (c *Client) CreateWarehouse(ctx context.Context, project, name string, spec
 
 // GetWarehouse returns (nil, nil) when the Warehouse exists but is being deleted.
 func (c *Client) GetWarehouse(ctx context.Context, project, name string) (*Warehouse, error) {
-	var resp getWarehouseResponse
-	if err := c.Do(ctx, "GetWarehouse", map[string]string{"project": project, "name": name}, &resp); err != nil {
-		return nil, fmt.Errorf("getting warehouse %q/%q: %w", project, name, err)
+	var obj Warehouse
+	if err := c.request(ctx, http.MethodGet, projectPath(project)+"/warehouses/"+url.PathEscape(name), nil, c.token, &obj); err != nil {
+		return nil, fmt.Errorf("getting warehouse: %w", err)
 	}
-
-	if resp.Warehouse.Metadata.DeletionTimestamp != nil {
+	if obj.Metadata.DeletionTimestamp != nil {
 		return nil, nil
 	}
-
-	return &resp.Warehouse, nil
+	return &obj, nil
 }
 
 func (c *Client) ListWarehouseFreight(ctx context.Context, project, warehouse string) ([]Freight, error) {
 	var resp queryFreightResponse
-	req := map[string]any{
-		"project": project,
-		"origins": []string{warehouse},
-	}
-	if err := c.Do(ctx, "QueryFreight", req, &resp); err != nil {
+	path := projectPath(project) + "/freight?origins=" + url.QueryEscape(warehouse)
+	if err := c.request(ctx, http.MethodGet, path, nil, c.token, &resp); err != nil {
 		return nil, fmt.Errorf("listing freight for warehouse %q/%q: %w", project, warehouse, err)
 	}
 
@@ -340,13 +324,7 @@ func (c *Client) ListWarehouseFreight(ctx context.Context, project, warehouse st
 }
 
 func (c *Client) UpdateWarehouse(ctx context.Context, project, name string, spec WarehouseSpec) (*Warehouse, error) {
-	encoded := base64.StdEncoding.EncodeToString(marshalWarehouseManifest(project, name, spec))
-
-	var resp resourceResultResponse
-	if err := c.Do(ctx, "UpdateResource", map[string]string{"manifest": encoded}, &resp); err != nil {
-		return nil, fmt.Errorf("updating warehouse %q/%q: %w", project, name, err)
-	}
-	if err := checkResourceResult(resp); err != nil {
+	if err := c.writeManifest(ctx, http.MethodPut, marshalWarehouseManifest(project, name, spec)); err != nil {
 		return nil, fmt.Errorf("updating warehouse %q/%q: %w", project, name, err)
 	}
 
@@ -354,7 +332,7 @@ func (c *Client) UpdateWarehouse(ctx context.Context, project, name string, spec
 }
 
 func (c *Client) DeleteWarehouse(ctx context.Context, project, name string) error {
-	if err := c.Do(ctx, "DeleteWarehouse", map[string]string{"project": project, "name": name}, nil); err != nil {
+	if err := c.request(ctx, http.MethodDelete, projectPath(project)+"/warehouses/"+url.PathEscape(name), nil, c.token, nil); err != nil {
 		return fmt.Errorf("deleting warehouse %q/%q: %w", project, name, err)
 	}
 	return nil
