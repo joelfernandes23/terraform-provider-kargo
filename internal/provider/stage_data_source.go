@@ -419,7 +419,7 @@ func flattenStageDataSourceFreight(history []client.StageFreightCollection) []St
 
 	// The head of freightHistory is the collection currently deployed to the
 	// stage; older collections are intentionally not exposed.
-	current := history[0]
+	current := history[0] //nolint:gosec // G602: the len check above returns early for an empty history
 	result := make([]StageDataSourceFreightModel, 0, len(current.Items))
 	for _, key := range sortedMapKeys(current.Items) {
 		ref := current.Items[key]
