@@ -471,6 +471,27 @@ func flattenProjectConfig(ctx context.Context, project string, config *client.Pr
 	return data
 }
 
+// withoutEmptySelectors returns a copy of actions with empty label and index
+// selectors removed. Kargo includes both selectors in every target it returns.
+func withoutEmptySelectors(actions []client.GenericWebhookAction) []client.GenericWebhookAction {
+	result := make([]client.GenericWebhookAction, len(actions))
+	for i, action := range actions {
+		criteria := make([]client.GenericWebhookTargetSelectionCriteria, len(action.TargetSelectionCriteria))
+		for j, target := range action.TargetSelectionCriteria {
+			if target.LabelSelector != nil && len(target.LabelSelector.MatchLabels) == 0 && len(target.LabelSelector.MatchExpressions) == 0 {
+				target.LabelSelector = nil
+			}
+			if target.IndexSelector != nil && len(target.IndexSelector.MatchIndices) == 0 {
+				target.IndexSelector = nil
+			}
+			criteria[j] = target
+		}
+		action.TargetSelectionCriteria = criteria
+		result[i] = action
+	}
+	return result
+}
+
 func projectConfigEndpointObjectType() types.ObjectType {
 	return types.ObjectType{AttrTypes: map[string]attr.Type{
 		"name": types.StringType,
@@ -501,7 +522,7 @@ func flattenWebhookReceiver(receiver client.WebhookReceiverConfig) ProjectConfig
 		setSecret("dockerhub", receiver.DockerHub.SecretRef)
 	case receiver.Generic != nil:
 		setSecret("generic", receiver.Generic.SecretRef)
-		if raw, err := json.Marshal(receiver.Generic.Actions); err == nil {
+		if raw, err := json.Marshal(withoutEmptySelectors(receiver.Generic.Actions)); err == nil {
 			model.GenericActions = jsontypes.NewNormalizedValue(string(raw))
 		}
 	case receiver.Gitea != nil:
