@@ -556,9 +556,12 @@ func int64Pointer(value types.Int64) *int64 {
 	result := value.ValueInt64()
 	return &result
 }
-func optionalBool(value *bool) types.Bool {
+
+// boolOrDefault returns the schema default for an absent value. Kargo omits
+// false values of non-pointer fields when it returns a Warehouse.
+func boolOrDefault(value *bool, defaultValue bool) types.Bool {
 	if value == nil {
-		return types.BoolNull()
+		return types.BoolValue(defaultValue)
 	}
 	return types.BoolValue(*value)
 }
@@ -648,8 +651,8 @@ func flattenWarehouse(project string, warehouse *client.Warehouse, prior *Wareho
 				Platform:             warehouseComputedStringValue(sub.Image.Platform, priorImageString(priorImage, "platform")),
 				AllowTags:            warehouseComputedStringValue(sub.Image.AllowTags, types.StringValue("__import__")),
 				AllowTagsRegexes:     warehouseStringList(sub.Image.AllowTagsRegexes, priorImage.AllowTagsRegexes), IgnoreTagsRegexes: warehouseStringList(sub.Image.IgnoreTagsRegexes, priorImage.IgnoreTagsRegexes), IgnoreTags: warehouseStringList(sub.Image.IgnoreTags, priorImage.IgnoreTags),
-				CacheByTag: optionalBool(sub.Image.CacheByTag), DiscoveryLimit: optionalInt64(sub.Image.DiscoveryLimit),
-				InsecureSkipTLSVerify: optionalBool(sub.Image.InsecureSkipTLSVerify), StrictSemvers: optionalBool(sub.Image.StrictSemvers),
+				CacheByTag: boolOrDefault(sub.Image.CacheByTag, false), DiscoveryLimit: optionalInt64(sub.Image.DiscoveryLimit),
+				InsecureSkipTLSVerify: boolOrDefault(sub.Image.InsecureSkipTLSVerify, false), StrictSemvers: boolOrDefault(sub.Image.StrictSemvers, true),
 			}
 		}
 		if sub.Git != nil {
@@ -668,7 +671,7 @@ func flattenWarehouse(project string, warehouse *client.Warehouse, prior *Wareho
 				AllowTags:               warehouseComputedStringValue(sub.Git.AllowTags, types.StringValue("__import__")),
 				AllowTagsRegexes:        warehouseStringList(sub.Git.AllowTagsRegexes, priorGit.AllowTagsRegexes), IgnoreTagsRegexes: warehouseStringList(sub.Git.IgnoreTagsRegexes, priorGit.IgnoreTagsRegexes), IgnoreTags: warehouseStringList(sub.Git.IgnoreTags, priorGit.IgnoreTags), IncludePaths: warehouseStringList(sub.Git.IncludePaths, priorGit.IncludePaths), ExcludePaths: warehouseStringList(sub.Git.ExcludePaths, priorGit.ExcludePaths),
 				ExpressionFilter: warehouseComputedStringValue(sub.Git.ExpressionFilter, priorGitString(priorGit, "expression_filter")), Since: warehouseComputedStringValue(sub.Git.Since, priorGitString(priorGit, "since")),
-				Blobless: optionalBool(sub.Git.Blobless), DiscoveryLimit: optionalInt64(sub.Git.DiscoveryLimit), InsecureSkipTLSVerify: optionalBool(sub.Git.InsecureSkipTLSVerify), StrictSemvers: optionalBool(sub.Git.StrictSemvers),
+				Blobless: boolOrDefault(sub.Git.Blobless, false), DiscoveryLimit: optionalInt64(sub.Git.DiscoveryLimit), InsecureSkipTLSVerify: boolOrDefault(sub.Git.InsecureSkipTLSVerify, false), StrictSemvers: boolOrDefault(sub.Git.StrictSemvers, true),
 			}
 		}
 		if sub.Chart != nil {
@@ -680,7 +683,7 @@ func flattenWarehouse(project string, warehouse *client.Warehouse, prior *Wareho
 				RepoURL:          types.StringValue(sub.Chart.RepoURL),
 				Name:             warehouseComputedStringValue(sub.Chart.Name, priorChartString(priorChart, "name")),
 				SemverConstraint: warehouseComputedStringValue(sub.Chart.SemverConstraint, priorChartString(priorChart, "semver_constraint")),
-				DiscoveryLimit:   optionalInt64(sub.Chart.DiscoveryLimit), InsecureSkipTLSVerify: optionalBool(sub.Chart.InsecureSkipTLSVerify),
+				DiscoveryLimit:   optionalInt64(sub.Chart.DiscoveryLimit), InsecureSkipTLSVerify: boolOrDefault(sub.Chart.InsecureSkipTLSVerify, false),
 			}
 		}
 		if sub.Generic != nil {
