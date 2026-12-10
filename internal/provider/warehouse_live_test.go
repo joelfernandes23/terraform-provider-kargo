@@ -27,6 +27,11 @@ func TestAccWarehouseResource_live(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Kargo 1.9 does not have git.since and drops it from stored Warehouses.
+	since, sinceCheck := `since = "2026-01-01T00:00:00Z"`, resource.TestCheckResourceAttr("kargo_warehouse.live", "subscription.0.git.since", "2026-01-01T00:00:00Z")
+	if strings.HasPrefix(os.Getenv("KARGO_VERSION"), "1.9.") {
+		since, sinceCheck = "", resource.TestCheckNoResourceAttr("kargo_warehouse.live", "subscription.0.git.since")
+	}
 	config := func(limit int) string {
 		return fmt.Sprintf(`
 provider "kargo" {}
@@ -45,7 +50,7 @@ resource "kargo_warehouse" "live" {
       strict_semvers = false
       exclude_paths = ["docs/assets/**"]
       blobless = false
-      since = "2026-01-01T00:00:00Z"
+      %s
       insecure_skip_tls_verify = false
     }
   }
@@ -73,7 +78,7 @@ resource "kargo_warehouse" "live" {
     }
   }
 }
-`, project, limit)
+`, project, limit, since)
 	}
 	removed := strings.Join(filterWarehouseConfigLines(strings.Split(config(9), "\n"), "include_paths", "exclude_paths", "allow_tags_regexes", "ignore_tags_regexes", "since", "semver_constraint", "platform", "branch", "strict_semvers", "cache_by_tag", "discovery_limit", "commit_selection_strategy", "tag_selection_strategy", "interval"), "\n")
 	checkRemoved := func(_ *terraform.State) error {
@@ -108,7 +113,7 @@ resource "kargo_warehouse" "live" {
 				resource.TestCheckResourceAttr("kargo_warehouse.live", "subscription.0.git.commit_selection_strategy", "NewestFromBranch"),
 				resource.TestCheckResourceAttr("kargo_warehouse.live", "subscription.0.git.include_paths.0", "docs/**"),
 				resource.TestCheckResourceAttr("kargo_warehouse.live", "subscription.0.git.strict_semvers", "false"),
-				resource.TestCheckResourceAttr("kargo_warehouse.live", "subscription.0.git.since", "2026-01-01T00:00:00Z"),
+				sinceCheck,
 				resource.TestCheckResourceAttr("kargo_warehouse.live", "subscription.1.image.cache_by_tag", "true"),
 				resource.TestCheckResourceAttr("kargo_warehouse.live", "subscription.1.image.discovery_limit", "5"),
 				resource.TestCheckResourceAttr("kargo_warehouse.live", "subscription.2.chart.discovery_limit", "4"),

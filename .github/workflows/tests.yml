@@ -114,6 +114,7 @@ jobs:
         env:
           TF_ACC: "1"
           KARGO_LIVE_TEST: "1"
+          KARGO_VERSION: ${{ matrix.kargo_version }}
           KARGO_API_URL: "https://localhost:31443"
           KARGO_ADMIN_PASSWORD: "admin"
           KARGO_INSECURE_SKIP_TLS_VERIFY: "true"

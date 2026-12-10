@@ -218,7 +218,7 @@ func warehouseGitAttributes() map[string]schema.Attribute {
 		"include_paths":             optionalWarehouseStrings("Paths that trigger Freight creation."),
 		"exclude_paths":             optionalWarehouseStrings("Paths that do not trigger Freight creation."),
 		"expression_filter":         optionalWarehouseString("Expression used to filter candidate commits or tags."),
-		"since":                     optionalWarehouseString("RFC 3339 cutoff for commit discovery."),
+		"since":                     optionalWarehouseString("RFC 3339 cutoff for commit discovery. Requires Kargo 1.10 or later."),
 		"blobless":                  optionalWarehouseBool("Whether to use blobless Git clones."),
 		"discovery_limit":           optionalWarehouseInt("Maximum number of commits to discover."),
 		"insecure_skip_tls_verify":  optionalWarehouseBool("Whether to skip TLS certificate verification."),
@@ -232,7 +232,7 @@ func warehouseChartAttributes() map[string]schema.Attribute {
 		"name":                     optionalWarehouseString("The chart name for classic chart repositories."),
 		"semver_constraint":        optionalWarehouseString("SemVer constraint for acceptable chart versions."),
 		"discovery_limit":          optionalWarehouseInt("Maximum number of chart versions to discover."),
-		"insecure_skip_tls_verify": optionalWarehouseBool("Whether to skip TLS certificate verification."),
+		"insecure_skip_tls_verify": optionalWarehouseBool("Whether to skip TLS certificate verification. Requires Kargo 1.10 or later."),
 	}
 }
 
